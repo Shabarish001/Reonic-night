@@ -97,11 +97,17 @@ export const Evidence = z
       photoId: z.string(),
       box: Box.optional(),
       caption: z.string().optional().openapi({ example: "Inverter label reads 10 kW" }),
+      value: z.union([z.string(), z.number(), z.boolean()]).nullable().optional().openapi({
+        description: "What this source alone says. Set it when sources disagree (conflict), so the installer can pick one",
+      }),
     }),
     z.object({
       kind: z.literal("memo"),
       quote: z.string().openapi({ example: "the main fuse is 63 amps" }),
       startSec: z.number().optional(),
+      value: z.union([z.string(), z.number(), z.boolean()]).nullable().optional().openapi({
+        description: "What this source alone says. Set it when sources disagree (conflict)",
+      }),
     }),
   ])
   .openapi("Evidence");

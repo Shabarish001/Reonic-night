@@ -405,6 +405,23 @@
               "caption": {
                 "type": "string",
                 "example": "Inverter label reads 10 kW"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What this source alone says. Set it when sources disagree (conflict), so the installer can pick one"
               }
             },
             "required": [
@@ -427,6 +444,23 @@
               },
               "startSec": {
                 "type": "number"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "What this source alone says. Set it when sources disagree (conflict)"
               }
             },
             "required": [

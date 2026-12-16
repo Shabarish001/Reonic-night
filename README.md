@@ -91,6 +91,10 @@ The front end never calls a speech-to-text service itself (no keys in the browse
 
 The pipeline should treat the memo notes the installer saves (the edited transcript) as the source of truth over the raw transcript.
 
+#### Ask for the FastAPI back end: memo vs photo conflicts (wildcard)
+
+When what was said and what was photographed disagree, return the field with status `conflicting` (front end: an open flag with `kind: "conflict"` and the `fieldKey`), and put **what each source says** on its evidence item as `value` (photo evidence → the value read from the photo, memo evidence → the value heard in the memo). The review page shows both side by side with “Use this”, or the installer types the right value. A conflict counts as an open item and blocks Submit until it is settled. Demo home: **Schmidt family** (memo says 80 A and a heat pump, photos show 63 A and a gas boiler).
+
 #### Ask for the FastAPI back end: draft vs submitted
 
 The review page has **Save draft** and **Submit**. Every edit is already saved as it happens, so Save draft only leaves the page; the home list then shows the visit as **In progress** with “N items left”. Only Submit makes it **Plan-ready**.

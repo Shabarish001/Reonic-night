@@ -51,10 +51,18 @@ export function runCopilot(survey: Survey): Pick<Survey, "fields" | "flags"> {
 
     if (r?.photo) {
       const pid = photoBySection.get(r.photo.section);
-      if (pid) evidence.push({ kind: "photo", photoId: pid, box: r.photo.box, caption: r.photo.caption });
+      if (pid)
+        evidence.push({
+          kind: "photo",
+          photoId: pid,
+          box: r.photo.box,
+          caption: r.photo.caption,
+          ...(r.conflict ? { value: r.value } : {}),
+        });
       else score *= 0.55;
     }
-    if (r?.memo && hasMemo) evidence.push({ kind: "memo", quote: r.memo });
+    if (r?.memo && hasMemo)
+      evidence.push({ kind: "memo", quote: r.memo, ...(r.conflict ? { value: r.memoValue ?? r.value } : {}) });
 
     if (evidence.length === 0) {
       value = null;
@@ -71,7 +79,7 @@ export function runCopilot(survey: Survey): Pick<Survey, "fields" | "flags"> {
         section: def.section,
         fieldKey: def.key,
         message: r.conflict,
-        reason: "Photo and memo disagree. Pick the right value so the planner does not have to call back.",
+        reason: "What was said and what was photographed disagree. Pick the one that is right, or type the correct value.",
         action: "confirm",
         resolved: false,
         resolution: null,

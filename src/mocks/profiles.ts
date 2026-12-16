@@ -12,6 +12,8 @@ export type FieldReading = {
   memo?: string;
   /** Text for a "conflict" flag when photo and memo disagree */
   conflict?: string;
+  /** What the memo says, when it disagrees with the photo (value = the photo reading) */
+  memoValue?: FieldPrimitive;
 };
 
 export type HomeProfile = {
@@ -122,6 +124,37 @@ export const profiles: Record<string, HomeProfile> = {
       battery_location: "Garage", battery_space_ok: true, heat_pump_spot: "Behind garage", cable_route_m: 9,
       occupants: 2, annual_consumption_kwh: 3100, ev_present: false,
     },
+  },
+
+  /** Wildcard: what the homeowner said and what was photographed disagree */
+  "home-schmidt": {
+    transcript:
+      "Family of three. Roof faces south-west. The owner says the main fuse is eighty amps, they had it upgraded. " +
+      "And they told me they replaced the old boiler with a heat pump last year. Battery could go in the utility room. About five thousand kilowatt hours a year.",
+    readings: withOverrides({
+      roof_orientation: { value: "SW", score: 0.84, memo: "roof faces south-west", conflict: undefined },
+      main_fuse_a: {
+        value: 63,
+        score: 0.52,
+        photo: { section: "electrical", box: FUSE_BOX, caption: "Main fuse label reads 63A" },
+        memo: "the main fuse is eighty amps, they had it upgraded",
+        memoValue: 80,
+        conflict: "Memo says 80 A, photo shows 63 A",
+      },
+      heating_type: {
+        value: "Gas boiler",
+        score: 0.5,
+        photo: { section: "heating", box: PLATE_BOX, caption: "Type plate: GAS CONDENSING" },
+        memo: "they replaced the old boiler with a heat pump last year",
+        memoValue: "Heat pump",
+        conflict: "Memo says heat pump, photo shows a gas boiler",
+      },
+      occupants: { value: 3, score: 0.93, memo: "family of three" },
+      annual_consumption_kwh: { value: 5000, score: 0.8, memo: "about five thousand kilowatt hours a year" },
+      cable_route_m: { value: 14, score: 0.82, memo: "cable would run about fourteen metres" },
+      cabinet_upgrade_needed: { value: false, score: 0.8, memo: "cabinet looks fairly new" },
+      ev_present: { value: false, score: 0.85, memo: "no car" },
+    }),
   },
 
   "home-lindqvist": {

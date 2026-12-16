@@ -7,7 +7,7 @@ import { coreTemplate } from "@/contract/templates";
 import { runCopilot } from "./copilot";
 import { profileFor } from "./profiles";
 
-const KEY = "svc-mock-db-v2";
+const KEY = "svc-mock-db-v3"; // bump when the seed changes
 
 type Job = { startedAt: number };
 type DB = { surveys: Survey[]; jobs: Record<string, Job> };
@@ -94,7 +94,30 @@ function seed(): DB {
     ),
   );
 
-  return { surveys: [weber, kaya, okafor], jobs: {} };
+  // Wildcard: memo and photos disagree. Already processed, waiting for review.
+  const schmidtTime = new Date();
+  schmidtTime.setHours(11, 0, 0, 0);
+  const schmidt: Survey = {
+    ...make(
+      "home-schmidt",
+      "Birkenweg 7, Berlin",
+      "Schmidt family",
+      coreTemplate,
+      [["roof", "roof.svg"], ["electrical", "meter.svg"], ["heating", "heating.svg"], ["spaces", "basement.svg"]],
+      "review",
+      120,
+    ),
+    scheduledAt: schmidtTime.toISOString(),
+  };
+  // Leave only the two conflicts open, so the demo is about them
+  schmidt.flags = schmidt.flags.map((f) => (f.kind === "conflict" ? f : { ...f, resolved: true, resolution: "confirmed" as const }));
+  schmidt.fields = schmidt.fields.map((f) =>
+    schmidt.flags.some((x) => x.kind === "conflict" && x.fieldKey === f.key) || f.confidence === "high"
+      ? f
+      : { ...f, status: "confirmed" as const },
+  );
+
+  return { surveys: [schmidt, weber, kaya, okafor], jobs: {} };
 }
 
 let db: DB | null = null;
