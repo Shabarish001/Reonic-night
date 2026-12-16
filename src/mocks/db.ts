@@ -3,11 +3,11 @@
  * localStorage so a demo survives a page reload. Reset with ?reset=1.
  */
 import type { Photo, Survey } from "@/contract/schemas";
-import { coreTemplate, wallboxTemplate } from "@/contract/templates";
+import { coreTemplate } from "@/contract/templates";
 import { runCopilot } from "./copilot";
 import { profileFor } from "./profiles";
 
-const KEY = "svc-mock-db-v1";
+const KEY = "svc-mock-db-v2";
 
 type Job = { startedAt: number };
 type DB = { surveys: Survey[]; jobs: Record<string, Job> };
@@ -34,6 +34,7 @@ function seed(): DB {
       customerName,
       status,
       createdAt: iso(minsAgo),
+      scheduledAt: null,
       submittedAt: status === "submitted" ? iso(minsAgo - 30) : null,
       template,
       photos: sections.map(([sec, file]) => samplePhoto(id, sec, file)),
@@ -44,47 +45,56 @@ function seed(): DB {
     return { ...s, ...runCopilot(s) };
   };
 
-  const weber = make(
-    "home-weber",
-    "Lindenstraße 12, 10969 Berlin",
-    "Weber family",
-    coreTemplate,
-    [["roof", "roof.svg"], ["heating", "heating.svg"], ["spaces", "basement.svg"], ["spaces", "garden.svg"]],
-    "review",
-    45,
+  const settle = (x: Survey): Survey => ({
+    ...x,
+    flags: x.flags.map((f) => ({ ...f, resolved: true, resolution: "confirmed" as const })),
+    fields: x.fields.map((f) => (f.confidence === "high" ? f : { ...f, status: "confirmed" as const })),
+  });
+  const DAY = 24 * 60;
+
+  // Today: not started yet, scheduled for 14:00
+  const today = new Date();
+  today.setHours(14, 0, 0, 0);
+  const weber: Survey = {
+    id: "home-weber",
+    address: "Lindenstraße 14, Berlin",
+    customerName: "Weber family",
+    status: "capturing",
+    createdAt: iso(60),
+    scheduledAt: today.toISOString(),
+    submittedAt: null,
+    template: coreTemplate,
+    photos: [],
+    memo: null,
+    fields: [],
+    flags: [],
+  };
+
+  // Earlier this week: plan-ready
+  const kaya = settle(
+    make(
+      "home-kaya",
+      "Am Weinberg 3, Potsdam",
+      "Kaya household",
+      coreTemplate,
+      [["roof", "roof.svg"], ["electrical", "meter.svg"], ["heating", "heating.svg"], ["spaces", "basement.svg"]],
+      "submitted",
+      1 * DAY,
+    ),
   );
-  // Weber's garden photo has its own id so both space photos show up
-  weber.photos[3] = { ...weber.photos[3], id: "home-weber-spaces-2" };
-  Object.assign(weber, runCopilot(weber));
-  weber.fields = weber.fields.map((f) =>
-    f.key === "heat_pump_spot"
-      ? { ...f, evidence: f.evidence.map((e) => (e.kind === "photo" ? { ...e, photoId: "home-weber-spaces-2" } : e)) }
-      : f,
+  const okafor = settle(
+    make(
+      "home-okafor",
+      "Seestraße 88, Berlin",
+      "Okafor & Lind",
+      coreTemplate,
+      [["roof", "roof.svg"], ["electrical", "meter-b.svg"], ["heating", "heating.svg"], ["spaces", "basement.svg"]],
+      "submitted",
+      2 * DAY,
+    ),
   );
 
-  const okafor = make(
-    "home-okafor",
-    "Am Hang 4, 14109 Berlin",
-    "Mr Okafor",
-    coreTemplate,
-    [["roof", "roof.svg"], ["electrical", "meter-b.svg"], ["heating", "heating.svg"], ["spaces", "basement.svg"]],
-    "submitted",
-    300,
-  );
-  okafor.flags = okafor.flags.map((f) => ({ ...f, resolved: true, resolution: "confirmed" as const }));
-  okafor.fields = okafor.fields.map((f) => (f.confidence === "high" ? f : { ...f, status: "confirmed" as const }));
-
-  const lindqvist = make(
-    "home-lindqvist",
-    "Kastanienallee 88, 10435 Berlin",
-    "Ms Lindqvist",
-    wallboxTemplate,
-    [["roof", "roof.svg"], ["electrical", "meter.svg"], ["heating", "heating.svg"], ["spaces", "basement.svg"], ["wallbox", "driveway.svg"]],
-    "review",
-    20,
-  );
-
-  return { surveys: [lindqvist, weber, okafor], jobs: {} };
+  return { surveys: [weber, kaya, okafor], jobs: {} };
 }
 
 let db: DB | null = null;

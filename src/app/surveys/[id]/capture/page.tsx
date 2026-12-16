@@ -23,8 +23,8 @@ const SAMPLE_FILES: Record<string, string> = {
 export default function CapturePage() {
   const { id } = useParams<{ id: string }>();
   const { data: survey, isLoading, error } = useSurvey(id);
-  if (isLoading) return <MobileShell title="Photos" back={paths.newVisit}><LoadingBlock /></MobileShell>;
-  if (error || !survey) return <MobileShell title="Photos" back={paths.newVisit}><ErrorBlock error={error} /></MobileShell>;
+  if (isLoading) return <MobileShell title="Photos" back={paths.visits}><LoadingBlock /></MobileShell>;
+  if (error || !survey) return <MobileShell title="Photos" back={paths.visits}><ErrorBlock error={error} /></MobileShell>;
   return <Capture survey={survey} />;
 }
 
@@ -65,12 +65,12 @@ function Capture({ survey }: { survey: Survey }) {
     <MobileShell
       title={survey.address}
       subtitle={survey.customerName || undefined}
-      back={paths.newVisit}
+      back={paths.visits}
       footer={
         <div className="space-y-4">
           <StepBar step={0} total={2} />
           <div className="flex items-center justify-between">
-            <Link href={paths.newVisit} className="px-1 text-[15px] font-medium text-ink-900">
+            <Link href={paths.visits} className="px-1 text-[15px] font-medium text-ink-900">
               Back
             </Link>
             <Button

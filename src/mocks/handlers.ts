@@ -129,6 +129,7 @@ export const handlers = [
       customerName: s.customerName,
       status: s.status,
       createdAt: s.createdAt,
+      scheduledAt: s.scheduledAt,
       photoCount: s.photos.length,
       openFlags: s.flags.filter((f) => !f.resolved).length,
     }));
@@ -144,6 +145,7 @@ export const handlers = [
       customerName: body.data.customerName,
       status: "capturing",
       createdAt: new Date().toISOString(),
+      scheduledAt: null,
       submittedAt: null,
       template: templates[body.data.templateId ?? ""] ?? coreTemplate,
       photos: [],

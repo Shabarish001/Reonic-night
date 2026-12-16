@@ -146,6 +146,7 @@ export const Survey = z
     customerName: z.string(),
     status: SurveyStatus,
     createdAt: z.string().datetime(),
+    scheduledAt: z.string().datetime().nullable().openapi({ description: "Planned visit time, if booked (optional)" }),
     submittedAt: z.string().datetime().nullable(),
     template: SurveyTemplate.openapi({ description: "Embedded so each home can carry its own fields" }),
     photos: z.array(Photo),
@@ -161,6 +162,7 @@ export const SurveySummary = Survey.pick({
   customerName: true,
   status: true,
   createdAt: true,
+  scheduledAt: true,
 })
   .extend({
     photoCount: z.number(),
