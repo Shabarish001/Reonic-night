@@ -10,6 +10,16 @@ import { useEffect, useState, type ReactNode } from "react";
  */
 const MOCKING = process.env.NEXT_PUBLIC_API_MOCKING !== "disabled";
 
+// React Strict Mode runs effects twice in dev, and MSW throws if started twice,
+// so both runs share one start.
+let mockingStarted: Promise<unknown> | undefined;
+function startMocking() {
+  mockingStarted ??= import("@/mocks/browser").then(({ worker }) =>
+    worker.start({ onUnhandledFrame: "bypass", quiet: true }),
+  );
+  return mockingStarted;
+}
+
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { staleTime: 5_000, retry: 1 } } }),
@@ -19,9 +29,7 @@ export function Providers({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!MOCKING) return;
     let cancelled = false;
-    import("@/mocks/browser")
-      .then(({ worker }) => worker.start({ onUnhandledFrame: "bypass", quiet: true }))
-      .then(() => !cancelled && setReady(true));
+    startMocking().then(() => !cancelled && setReady(true));
     return () => {
       cancelled = true;
     };
