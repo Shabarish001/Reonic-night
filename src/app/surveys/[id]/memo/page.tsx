@@ -118,8 +118,8 @@ export default function MemoPage() {
             />
           )}
           {transcribe.isError ? (
-            <p className="mt-1.5 flex items-center gap-2 text-xs text-low-600">
-              Couldn’t transcribe the recording. Type your notes, or
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs text-low-600">
+              {transcribe.error?.message || "Couldn’t transcribe the recording."} Type your notes, or
               <button
                 type="button"
                 onClick={() => draft?.audio && runTranscription(draft.audio)}
