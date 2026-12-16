@@ -37,6 +37,7 @@ def create_app(settings: Settings | None = None, *, repo=None, storage=None, pro
         if spch is None and settings.openai_api_key:
             spch = WhisperProvider(settings)
             owned.append(spch)
+        app.state.speech = spch
         if prov is None:
             log.warning("ANTHROPIC_API_KEY not set: run endpoints will return 503")
             app.state.runner = None
@@ -74,6 +75,7 @@ def create_app(settings: Settings | None = None, *, repo=None, storage=None, pro
     app.state.settings = settings
     app.state.tasks = set()
     app.state.runner = None
+    app.state.speech = None
     if repo and storage:
         app.state.repo, app.state.storage = repo, storage
         make_runner(app, schema_for(settings))

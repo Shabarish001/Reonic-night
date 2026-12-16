@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, RotateCcw, Sparkles, Wand2 } from "lucide-react";
+import { Loader2, RotateCcw, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -15,8 +15,6 @@ import { useSaveMemo, useSurvey, useTranscribe } from "@/lib/queries";
 import { paths } from "@/lib/routes";
 import { useCapture } from "@/stores/capture";
 
-const SAMPLE_NOTES =
-  "Family of four, no solar yet. Main fuse 63 A. Gas boiler from 2009, radiators. Battery in the utility room, heat pump on the side path. About 4,200 kWh a year.";
 
 /** Page 3 · Voice memo */
 export default function MemoPage() {
@@ -141,11 +139,6 @@ export default function MemoPage() {
         <span>
           {survey.photos.length} {survey.photos.length === 1 ? "photo" : "photos"} · {hasMemo ? "memo added" : "memo is optional"}
         </span>
-        {!hasMemo && (
-          <button onClick={() => setNotes(id, SAMPLE_NOTES)} className="flex items-center gap-1 font-medium text-brand-600 hover:underline">
-            <Wand2 className="size-3.5" /> Demo: use sample notes
-          </button>
-        )}
       </div>
     </MobileShell>
   );

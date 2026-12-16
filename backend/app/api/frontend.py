@@ -18,6 +18,7 @@ from app.config import Settings
 from app.errors import AppError, InvalidInputError, NotFoundError
 from app.evaluation.metrics import evaluate, load_ground_truth
 from app.pipeline.ingestion import ValidatedAsset, validate_notes, validate_upload
+from app.providers.base import ProviderError
 from app.services.repository import Repository
 from app.services.storage import Storage, build_path
 from app.services.survey_schema import schema_for
@@ -104,6 +105,10 @@ async def _home(repo: Repository, survey_id: UUID) -> dict:
     if home is None:
         raise NotFoundError("Survey not found")
     return home
+
+
+def _squash(s: str) -> str:
+    return " ".join(s.split()).casefold()
 
 
 def _is_memo_asset(a: dict) -> bool:
@@ -302,6 +307,21 @@ def _flags(survey: dict | None, edits: dict, resolutions: dict) -> list[dict]:
     return flags
 
 
+def open_items(survey: dict) -> int:
+    """What still needs the installer before Submit. Mirrors src/lib/open-items.ts (the contract's rule):
+    fields with an open flag, untouched low-confidence or empty fields, plus open flags not tied to a field."""
+    open_flags = [f for f in survey["flags"] if not f["resolved"]]
+    flagged = {f["fieldKey"] for f in open_flags if f["fieldKey"]}
+    by_key = {f["key"]: f for f in survey["fields"]}
+    fields = [
+        by_key[d["key"]]
+        for d in survey["template"]["fields"]
+        if d["key"] in by_key
+        and (d["key"] in flagged or (by_key[d["key"]]["status"] == "ai" and (by_key[d["key"]]["confidence"] == "low" or by_key[d["key"]]["value"] is None)))
+    ]
+    return len(fields) + sum(1 for f in open_flags if not f["fieldKey"])
+
+
 def _status(home: dict, run: dict | None, survey: dict | None) -> str:
     if _meta(home).get("submitted_at"):
         return "submitted"
@@ -358,6 +378,7 @@ async def list_surveys(
             {
                 "id": b["id"], "address": b["address"], "customerName": b["customerName"], "status": b["status"],
                 "createdAt": b["createdAt"], "scheduledAt": b["scheduledAt"], "photoCount": len(b["photos"]), "openFlags": sum(not f["resolved"] for f in b["flags"]),
+                "openItems": open_items(b) if b["status"] == "review" else 0,
             }
         )
     return out
@@ -455,8 +476,19 @@ async def save_memo(
         if (liveTranscript or "").strip():
             meta["live_transcript"] = liveTranscript.strip()[:20_000]
         new.append((v, meta))
-    if (n := validate_notes(notes)) is not None:
-        new.append((n, {"origin": "memo"}))
+    note = validate_notes(notes)
+    raw = (liveTranscript or "").strip()
+    if new and note is not None and raw:
+        # Each spoken statement is extracted once. The recording was already transcribed through /transcribe:
+        #  - notes unchanged: the audio asset carries that transcript, so no separate text asset is stored.
+        #  - notes edited or extended by the installer: those notes are the memo text. The audio is kept for
+        #    playback but not extracted again.
+        if _squash(note.data.decode("utf-8", "replace")) == _squash(raw):
+            note = None
+        else:
+            new[0][1]["covered_by_notes"] = True
+    if note is not None:
+        new.append((note, {"origin": "memo"}))
     if not new:
         raise InvalidInputError("Provide a recording or typed notes", code="no_input")
     old = [a for a in await repo.list_assets(survey_id) if _is_memo_asset(a)]
@@ -464,6 +496,37 @@ async def save_memo(
     for a in old:
         await _drop_asset(repo, storage, a)
     return await _memo(storage, stored)  # type: ignore[return-value]
+
+
+@frontend.post(
+    "/surveys/{survey_id}/transcribe",
+    responses={503: {"description": "Speech-to-text not configured"}, 502: {"description": "Speech provider failed"}},
+)
+async def transcribe(
+    survey_id: UUID,
+    request: Request,
+    audio: UploadFile = File(...),
+    repo: Repository = Depends(get_repo),
+    settings: Settings = Depends(get_app_settings),
+) -> dict:
+    """Speech-to-text for a recording (Whisper). Nothing is stored; the audio is saved later with the memo."""
+    await _home(repo, survey_id)
+    speech = getattr(request.app.state, "speech", None)
+    if speech is None:
+        raise AppError(
+            "Speech-to-text is not configured on the server (OPENAI_API_KEY is missing). Type your notes instead.",
+            code="transcription_unavailable",
+            status_code=503,
+        )
+    v = await validate_upload(audio, settings.max_upload_bytes)
+    if v.kind.value != "audio":
+        raise InvalidInputError("audio must be an audio file", code="not_audio")
+    try:
+        t = await speech.transcribe(v.data, v.mime_type, v.filename)
+    except ProviderError as exc:
+        log.warning("transcription failed kind=%s", exc.kind)
+        raise AppError("Transcription failed. Please try again or type your notes.", code=f"transcription_{exc.kind}", status_code=502) from exc
+    return {"transcript": t.text, "language": t.language}
 
 
 # ---------------------------------------------------------------- processing
@@ -599,6 +662,11 @@ async def submit(
     settings: Settings = Depends(get_app_settings),
 ) -> dict:
     home = await _home(repo, survey_id)
+    current = await build_survey(repo, storage, settings, home)
+    if current["status"] == "submitted":
+        return current
+    if open_items(current) > 0:
+        raise AppError("Resolve every open item before submitting.", code="open_items", status_code=409)
     home = await _save_meta(repo, home, lambda m: m.setdefault("submitted_at", _now()))
     return await build_survey(repo, storage, settings, home)
 

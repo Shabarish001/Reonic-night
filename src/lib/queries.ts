@@ -11,6 +11,8 @@ export const qk = {
   accuracy: (id: string) => ["accuracy", id] as const,
 };
 
+export const useTemplate = () => useQuery({ queryKey: ["template"] as const, queryFn: api.getTemplate, staleTime: 60_000 });
+
 export const useSurveys = () => useQuery({ queryKey: qk.surveys, queryFn: api.listSurveys });
 
 export const useSurvey = (id: string) => useQuery({ queryKey: qk.survey(id), queryFn: () => api.getSurvey(id), enabled: !!id });

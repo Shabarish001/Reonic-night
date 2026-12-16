@@ -9,11 +9,9 @@ import { ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { api } from "@/contract/api";
-import { coreTemplate } from "@/contract/templates";
-import { qk } from "@/lib/queries";
+import { qk, useTemplate } from "@/lib/queries";
 import { paths } from "@/lib/routes";
 
-const PRESET_NAMES = ["Weber family", "Mr Okafor", "Ms Lindqvist", "Nguyen family"];
 
 /** Coordinates → address via OpenStreetMap (demo only; the backend just receives a string). */
 async function reverseGeocode(lat: number, lon: number): Promise<string> {
@@ -32,6 +30,7 @@ async function reverseGeocode(lat: number, lon: number): Promise<string> {
 export default function NewVisitPage() {
   const router = useRouter();
   const qc = useQueryClient();
+  const { data: template } = useTemplate();
   const [address, setAddress] = useState("");
   const [customerName, setCustomerName] = useState("");
   const create = useMutation({
@@ -112,28 +111,14 @@ export default function NewVisitPage() {
               <User className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-300" />
               <Input id="name" className="pl-9" placeholder="Type or pick below" value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
             </div>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {PRESET_NAMES.map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => setCustomerName(customerName === n ? "" : n)}
-                  className={
-                    customerName === n
-                      ? "rounded-full border border-ink-950 bg-ink-950 px-3 py-1 text-xs font-medium text-white"
-                      : "rounded-full border border-ink-200 bg-white px-3 py-1 text-xs font-medium text-ink-700 hover:border-ink-500"
-                  }
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
           </div>
           <button type="submit" hidden />
         </form>
-        <p className="mt-8 text-xs text-ink-500">
-          You’ll capture: {coreTemplate.sections.map((s) => s.photoLabel ?? s.label).join(", ")}.
-        </p>
+        {template && (
+          <p className="mt-8 text-xs text-ink-500">
+            You’ll capture: {template.sections.map((s) => s.photoLabel ?? s.label).join(", ")}.
+          </p>
+        )}
       </main>
       <div className="sticky bottom-0 border-t border-ink-200 bg-white/95 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <Button size="lg" variant="brand" className="w-full rounded-full" disabled={!valid || create.isPending} onClick={start}>

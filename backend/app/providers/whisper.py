@@ -63,6 +63,6 @@ class WhisperProvider:
                 TranscriptSegment(float(s["start"]), float(s["end"]), str(s["text"]).strip())
                 for s in body.get("segments", [])
             ]
-            return Transcript(text=str(body["text"]).strip(), segments=segments)
+            return Transcript(text=str(body["text"]).strip(), segments=segments, language=body.get("language") or None)
         except (ValueError, KeyError, TypeError) as exc:
             raise ProviderError("invalid_output", "Unexpected transcription response") from exc

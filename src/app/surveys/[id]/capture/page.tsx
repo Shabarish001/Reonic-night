@@ -1,6 +1,5 @@
 "use client";
 
-import { Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -10,14 +9,6 @@ import { Button } from "@/components/ui/button";
 import type { Survey } from "@/contract/schemas";
 import { useDeletePhoto, useSurvey, useUpdatePhoto, useUploadPhoto } from "@/lib/queries";
 import { paths } from "@/lib/routes";
-
-const SAMPLE_FILES: Record<string, string> = {
-  roof: "roof.svg",
-  electrical: "meter.svg",
-  heating: "heating.svg",
-  spaces: "basement.svg",
-  wallbox: "driveway.svg",
-};
 
 /** Page 2 · Capture photos */
 export default function CapturePage() {
@@ -52,14 +43,6 @@ function Capture({ survey }: { survey: Survey }) {
     }
   }
 
-  async function fillSamples() {
-    for (const s of survey.template.sections) {
-      const name = SAMPLE_FILES[s.key];
-      if (!name || survey.photos.some((p) => p.section === s.key)) continue;
-      const blob = await (await fetch(`/samples/${name}`)).blob();
-      await addFiles([new File([blob], name, { type: "image/svg+xml" })], s.key);
-    }
-  }
 
   return (
     <MobileShell
@@ -97,9 +80,6 @@ function Capture({ survey }: { survey: Survey }) {
         onRemove={(pid) => remove.mutate(pid)}
         onRetag={(pid, section) => retag.mutate({ photoId: pid, section })}
       />
-      <button onClick={fillSamples} className="mx-auto mt-5 flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline">
-        <Wand2 className="size-3.5" /> Demo: use sample photos
-      </button>
     </MobileShell>
   );
 }

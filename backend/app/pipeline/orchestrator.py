@@ -239,11 +239,22 @@ class ExtractionRunner:
                         text=data.decode("utf-8", errors="replace"), schema=self.schema, kind="text",
                     )
                 elif kind == AssetKind.audio.value:
-                    out = await process_audio(
-                        self.speech, self.provider, home_id=home_id, run_id=run_id, asset_id=asset_id, data=data,
-                        mime_type=asset["mime_type"], filename=(asset.get("metadata") or {}).get("original_filename", "audio"),
-                        schema=self.schema, fallback_text=(asset.get("metadata") or {}).get("live_transcript"),
-                    )
+                    meta = asset.get("metadata") or {}
+                    transcript = (meta.get("live_transcript") or "").strip()
+                    if meta.get("covered_by_notes"):
+                        # The installer's edited transcript is stored as a text asset and extracted there.
+                        out = AssetOutcome(asset_id=asset_id, kind="audio", ok=True)
+                    elif transcript:
+                        # Already transcribed through POST /transcribe: extract from that text, no second Whisper call.
+                        out = await extract_text(
+                            self.provider, home_id=home_id, run_id=run_id, asset_id=asset_id,
+                            text=transcript, schema=self.schema, kind="audio",
+                        )
+                    else:
+                        out = await process_audio(
+                            self.speech, self.provider, home_id=home_id, run_id=run_id, asset_id=asset_id, data=data,
+                            mime_type=asset["mime_type"], filename=meta.get("original_filename", "audio"), schema=self.schema,
+                        )
                 else:
                     out = AssetOutcome(asset_id=asset_id, kind=kind, error_code="unsupported_kind", error_message=kind)
             except Exception as exc:  # one asset must never sink the others

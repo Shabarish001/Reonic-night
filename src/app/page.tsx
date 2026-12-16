@@ -2,6 +2,7 @@
 
 import { Check, Home, Loader2, PencilLine, Plus } from "lucide-react";
 import Link from "next/link";
+import { useSyncExternalStore } from "react";
 import { ErrorBlock, LoadingBlock } from "@/components/shell";
 import { buttonVariants } from "@/components/ui/button";
 import type { SurveySummary } from "@/contract/schemas";
@@ -11,6 +12,11 @@ import { useEffect } from "react";
 import { paths } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
+const subscribeNever = () => () => {};
+const todayLabel = () => {
+  const now = new Date();
+  return `${now.toLocaleDateString("en-GB", { weekday: "short" })}, ${now.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
+};
 const isToday = (iso: string | null) => !!iso && new Date(iso).toDateString() === new Date().toDateString();
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
@@ -43,8 +49,8 @@ export default function SiteVisitsPage() {
     .sort((a, b) => rank(a) - rank(b) || (a.scheduledAt ?? a.createdAt).localeCompare(b.scheduledAt ?? b.createdAt));
   const earlier = (data ?? []).filter((s) => !today.includes(s));
   const nextId = today.find((s) => s.status === "capturing")?.id;
-  const now = new Date();
-  const dateLabel = `${now.toLocaleDateString("en-GB", { weekday: "short" })}, ${now.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
+  // Read the clock on the client only: Next cannot prerender `new Date()` (the server snapshot is empty).
+  const dateLabel = useSyncExternalStore(subscribeNever, todayLabel, () => "");
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-ink-50 sm:border-x sm:border-ink-200">

@@ -1,6 +1,6 @@
-# Site Visit Copilot - Backend (Phase 1 foundation + Phase 2 extraction)
+# Site Visit Copilot - Backend
 
-FastAPI service for the Reonic Site Visit Copilot. Phase 1 covers config, Supabase database and private storage, API contracts, home creation and asset ingestion. The pipeline runs ingestion, parallel extraction, context aggregation, Claude reconciliation, deterministic validation and Supabase persistence. See `FRONTEND_API.md` for the frontend contract.
+FastAPI service for the Reonic Site Visit Copilot. The pipeline runs ingestion, parallel extraction, context aggregation, Claude reconciliation, deterministic validation and Supabase persistence. See `FRONTEND_API.md` for the frontend contract.
 
 ## Layout
 
@@ -10,7 +10,8 @@ app/
   config.py          env-based Settings and config_errors()
   errors.py          consistent JSON errors {error: {code, message}}
   logging_config.py  logging setup (no raw household data or secrets)
-  api/routes.py      endpoints and API-key dependency
+  api/routes.py      /api/homes, /api/runs endpoints and API-key dependency
+  api/frontend.py    adapter for the web app's contract: /api/surveys/..., /api/template
   models/contracts.py  Pydantic contracts (observations, evidence, fields, flags, results)
   schemas/site_survey.json  versioned survey schema (placeholder, no fields yet)
   services/          supabase client, repository, private storage, schema loader
@@ -34,15 +35,17 @@ copy .env.example .env             # then fill in values
 
 1. Create a Supabase project.
 2. Apply `migrations/001_initial.sql`. Either paste it into the Supabase SQL editor, or set `SUPABASE_DB_URL` in `.env` (Session pooler string if you have no IPv6), run `pip install -r requirements-dev.txt`, then `python scripts/apply_migration.py` (report only) and `python scripts/apply_migration.py --apply`. The script aborts if an existing table conflicts. It creates the tables, enables RLS with no policies, and creates the private `site-visits` bucket.
-3. In `.env` set `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (an `sb_secret_...` key; the legacy `SUPABASE_SERVICE_ROLE_KEY` also works; server only, never ship to the browser), and a random `API_KEY`. Do not use the publishable key on the server. Set `ANTHROPIC_API_KEY` for extraction (optional `AI_MODEL`, default `claude-sonnet-5-5`; list available models with `GET https://api.anthropic.com/v1/models`). Set `OPENAI_API_KEY` only if you upload audio memos (Whisper). Without the Anthropic key the run endpoint returns 503.
+3. In `.env` set `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (an `sb_secret_...` key; the legacy `SUPABASE_SERVICE_ROLE_KEY` also works; server only, never ship to the browser), and a random `API_KEY`. Do not use the publishable key on the server. Set `ANTHROPIC_API_KEY` for extraction (optional `AI_MODEL`, default `claude-sonnet-5-5`; list available models with `GET https://api.anthropic.com/v1/models`). Set `OPENAI_API_KEY` for voice-memo transcription (Whisper); without it `POST /api/surveys/{id}/transcribe` returns a clear 503 and users type notes instead. Without the Anthropic key the run endpoint returns 503.
 
 The server refuses to start if `API_KEY` is missing or `change-me`, Supabase settings are missing, or `CORS_ORIGINS` contains `*`.
 
 ## Run (backend startup)
 
 ```powershell
-uvicorn app.main:app --reload --port 8000
+python -m uvicorn app.main:app --port 8000
 ```
+
+Do not use `--reload` while testing runs: AI jobs run inside this process and a reload kills them. Run a single instance. On startup, runs left queued or running by a previous process are marked failed.
 
 OpenAPI docs: http://localhost:8000/docs
 
@@ -66,7 +69,15 @@ All `/api/*` routes require the header `X-API-Key: <API_KEY>`.
 | POST | /api/runs/{id}/reconcile | Repeat reconciliation from stored observations |
 | GET/POST | /api/runs/{id}/evaluation | Evaluation against ground truth; `available:false` if none |
 
-Errors have the shape `{"error": {"code": "...", "message": "..."}}`.
+Errors on `/api/homes` and `/api/runs` have the shape `{"error": {"code": "...", "message": "..."}}`. The web app's routes (`/api/surveys/...`, `/api/template`) return `{"error": "<message>", "code": "..."}` as its contract requires.
+
+### Web app routes (`app/api/frontend.py`)
+
+`GET/POST /api/surveys`, `GET /api/surveys/{id}`, photos (`POST`, `PATCH`, `DELETE`), `POST .../memo`, `POST .../transcribe`, `POST .../generate`, `GET .../status`, `PATCH .../fields/{key}`, `POST .../flags/{id}/resolve`, `POST .../submit` (409 `open_items` until every open item is resolved), `GET .../accuracy`, `GET /api/template`. A survey id is the home UUID. Installer edits and flag resolutions are stored in `homes.metadata`, so the AI output is never overwritten. In the web app these are reached through the Next.js proxy, which adds `X-API-Key`.
+
+## Docker
+
+`Dockerfile` builds a single-process image for a persistent host (Render, Railway, Fly.io). It honours `PORT`. Pass the same variables as `.env` through the host's secret settings, never in the image.
 
 Example:
 

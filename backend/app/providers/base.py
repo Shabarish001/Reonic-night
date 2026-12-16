@@ -65,4 +65,5 @@ class TranscriptSegment:
 class Transcript:
     text: str
     segments: list[TranscriptSegment] = field(default_factory=list)
+    language: str | None = None
 
