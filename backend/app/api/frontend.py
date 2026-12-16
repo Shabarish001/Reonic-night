@@ -6,6 +6,7 @@ storage are the existing ones. Installer actions (field edits, flag resolutions,
 """
 import asyncio
 import logging
+import re
 from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID, uuid4
@@ -17,6 +18,7 @@ from app.api.routes import _start_run, get_app_settings, get_repo, get_storage, 
 from app.config import Settings
 from app.errors import AppError, InvalidInputError, NotFoundError
 from app.evaluation.metrics import evaluate, load_ground_truth
+from app.models.contracts import FieldReview, SurveyResult
 from app.pipeline.ingestion import ValidatedAsset, validate_notes, validate_upload
 from app.providers.base import ProviderError
 from app.services.repository import Repository
@@ -236,9 +238,12 @@ def _evidence(f: dict, obs: dict[str, dict]) -> list[dict]:
         for c in f.get("candidates", []):
             ev = c.get("evidence") or []
             if ev:
-                rep_value[ev[0]["observation_id"]] = _plain(c.get("value"))
-                refs.append(ev[0])
-                seen.add(ev[0]["observation_id"])
+                digits = re.sub(r"\D", "", str(_plain(c.get("value"))))
+                # Show the evidence item that actually states the value (e.g. the "63 A" line, not the "MAIN FUSE" heading).
+                rep = next((e for e in ev if digits and digits in re.sub(r"\D", "", f"{e.get('excerpt') or ''}")), ev[0])
+                rep_value[rep["observation_id"]] = _plain(c.get("value"))
+                refs.append(rep)
+                seen.add(rep["observation_id"])
     refs += [e for e in f.get("evidence", []) if e["observation_id"] not in seen]
 
     out: list[dict] = []
@@ -308,7 +313,9 @@ def _flags(survey: dict | None, edits: dict, resolutions: dict) -> list[dict]:
         flags.append(
             {
                 "id": fid, "kind": kind, "section": _section_of(f["category"]), "fieldKey": f["field"], "message": msg,
-                "reason": f.get("follow_up") or "The copilot could not establish this from the photos or memo.",
+                "reason": (f.get("conflict_reason") if kind == "conflict" else None)
+                or f.get("follow_up")
+                or "The copilot could not establish this from the photos or memo.",
                 "action": action, "resolved": res, "resolution": how, "resolutionNote": note,
             }
         )
@@ -343,6 +350,65 @@ def open_items(survey: dict) -> int:
         and (d["key"] in flagged or (by_key[d["key"]]["status"] == "ai" and (by_key[d["key"]]["confidence"] == "low" or by_key[d["key"]]["value"] is None)))
     ]
     return len(fields) + sum(1 for f in open_flags if not f["fieldKey"])
+
+
+def review_overlay(survey: dict, meta: dict, settings: Settings) -> dict:
+    """The stored survey with the installer's reviews applied, for the native /api/homes/... endpoints.
+
+    Evidence, candidates and the AI status are never touched. A reviewed field gets `review_status`,
+    `review_note` and the chosen `value`; the AI's value is kept as `original_value`.
+    Conflict counts and `open_items` are recomputed from the current review state.
+    """
+    edits = meta.get("field_edits", {})
+    fields = []
+    for f in survey["fields"]:
+        g = dict(f)
+        e = edits.get(f["field"])
+        if e:
+            g.update(review_status=e["status"], review_note=e.get("note"), original_value=f.get("value"), value=e.get("value"))
+        fields.append(g)
+    conflicts = [f for f in fields if f["status"] == "conflicting"]
+    shaped = {
+        "template": build_template(survey, schema_for(settings)),
+        "fields": _fields(survey, edits, {}),
+        "flags": _flags(survey, edits, meta.get("flag_resolutions", {})),
+    }
+    n_open = open_items(shaped)
+    metrics = {
+        **(survey.get("metrics") or {}),
+        "conflicting_fields": sum(1 for f in conflicts if not f.get("review_status")),
+        "resolved_conflicts": sum(1 for f in conflicts if f.get("review_status")),
+        "open_items": n_open,
+    }
+    return {**survey, "fields": fields, "metrics": metrics, "open_items": n_open}
+
+
+async def overviews(repo: Repository, settings: Settings, homes: list[dict]) -> dict[str, dict]:
+    """status and open_items per home for the native list, with two bulk queries instead of two per home."""
+    ids = [h["id"] for h in homes]
+    surveys, runs = await asyncio.gather(repo.latest_surveys_for_homes(ids), repo.latest_runs_for_homes(ids))
+    out: dict[str, dict] = {}
+    for h in homes:
+        row, run = surveys.get(h["id"]), runs.get(h["id"])
+        survey = row["result"] if row else None
+        status = _status(h, run, survey)
+        out[h["id"]] = {
+            "status": status,
+            "open_items": review_overlay(survey, _meta(h), settings)["open_items"] if status == "review" and survey else 0,
+        }
+    return out
+
+
+def _review_value(value: Any, unit: str | None) -> Any:
+    """'63 A' for a field measured in A is stored as the number 63; anything else is stored as given."""
+    if isinstance(value, str):
+        s = value.strip()
+        m = re.match(r"^([-+]?\d+(?:[.,]\d+)?)\s*(.*)$", s)
+        if m and unit and m.group(2).strip().casefold() == unit.strip().casefold():
+            num = float(m.group(1).replace(",", "."))
+            return int(num) if num.is_integer() else num
+        return s
+    return value
 
 
 def _status(home: dict, run: dict | None, survey: dict | None) -> str:
@@ -636,6 +702,46 @@ async def update_field(
     return {**current, "value": value, "status": body.status}
 
 
+@frontend.patch(
+    "/homes/{home_id}/survey/fields/{field}",
+    response_model=SurveyResult,
+    responses={404: {"description": "Home, survey or field not found"}, 422: {"description": "Invalid review"}},
+)
+async def review_field(
+    home_id: UUID, field: str, body: FieldReview, repo: Repository = Depends(get_repo), settings: Settings = Depends(get_app_settings)
+) -> dict:
+    """Record the installer's decision on one field, for example which side of a photo/memo conflict is right.
+
+    The AI output (status, evidence, candidates) is preserved. The decision is stored in homes.metadata and
+    overlaid on every read, so conflict counts and `open_items` update immediately and the same decision shows
+    in the web app. Returns the updated survey.
+    """
+    home = await _home(repo, home_id)
+    row = await repo.get_latest_survey(home_id)
+    if row is None:
+        raise NotFoundError("No survey available yet", code="survey_not_ready")
+    survey = row["result"]
+    current = next((f for f in survey["fields"] if f["field"] == field), None)
+    if current is None:
+        raise NotFoundError("Unknown field")
+    note = (body.note or "").strip() or None
+    meta = _meta(home)
+    shown = (meta.get("field_edits", {}).get(field) or {}).get("value", current.get("value"))
+    if body.review_status == "not_available":
+        if note is None:
+            raise InvalidInputError("A note explaining why the field is not available is required", code="note_required")
+        value = None
+    else:
+        value = _review_value(body.value if body.value is not None else shown, current.get("unit"))
+        if value is None or value == "":
+            raise InvalidInputError("Provide the value you are confirming or editing", code="value_required")
+    edit = {"value": value, "status": body.review_status, "note": note, "at": _now()}
+    await _save_meta(repo, home, lambda m: m.setdefault("field_edits", {}).__setitem__(field, edit))
+    meta.setdefault("field_edits", {})[field] = edit
+    log.info("field reviewed home=%s field=%s status=%s", home_id, field, body.review_status)
+    return review_overlay(survey, meta, settings)
+
+
 @frontend.post("/surveys/{survey_id}/flags/{flag_id}/resolve")
 async def resolve_flag(
     survey_id: UUID, flag_id: str, body: ResolveFlag, request: Request, repo: Repository = Depends(get_repo),
@@ -689,7 +795,7 @@ async def submit(
     if current["status"] == "submitted":
         return current
     if open_items(current) > 0:
-        raise AppError("Resolve every open item before submitting.", code="open_items", status_code=409)
+        raise AppError("Resolve every open item before submitting.", code="OPEN_ITEMS", status_code=409)
     home = await _save_meta(repo, home, lambda m: m.setdefault("submitted_at", _now()))
     return await build_survey(repo, storage, settings, home)
 

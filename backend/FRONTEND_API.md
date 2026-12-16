@@ -131,6 +131,35 @@ A missing field looks like this (real, from the same family of runs):
 {"field": "heating.boiler_type", "label": "Boiler type", "category": "heating", "value": null, "status": "missing", "confidence": "low", "evidence": [], "flags": [], "follow_up": "What type of boiler is installed? Please photograph the boiler and its data plate.", "candidates": []}
 ```
 
+## Photo vs memo conflicts, and reviewing a field
+
+When sources give different values for one field (for example the photo reads 63 A and the memo says 80 A), the field comes back with `status: "conflicting"`, `value: null`, `confidence: "low"`, a `conflict_reason`, and both claims in `candidates`. The backend never picks a side. Every item in `evidence` carries its own `value`: for a conflict, the competing value that item supports; for any other field, the field's value.
+
+```json
+{
+  "field": "electrical.main_fuse_rating", "status": "conflicting", "value": null, "confidence": "low", "unit": "A",
+  "conflict_reason": "photo: fuse label says 63 A; typed notes says 80 A. The sources disagree.",
+  "evidence": [
+    {"asset_id": "...", "type": "image", "source": "photo: fuse label", "observation": "The label reads 63 A.", "excerpt": "63 A", "value": 63},
+    {"asset_id": "...", "type": "text", "source": "typed notes", "observation": "The main fuse is 80 A.", "excerpt": "The main fuse is 80 A.", "value": 80}
+  ]
+}
+```
+
+`GET /api/homes/{home_id}/survey` also returns `open_items` and `metrics.conflicting_fields` (unresolved conflicts) plus `metrics.resolved_conflicts`. `GET /api/homes` returns `status` and `open_items` for each home. These counts follow the same rule as the web app's `src/lib/open-items.ts`: an unresolved conflict is an open item, and `POST /api/surveys/{id}/submit` returns `409` with code `OPEN_ITEMS` until none are left.
+
+**Resolve a field:** `PATCH /api/homes/{home_id}/survey/fields/{field}`
+
+```json
+{"value": "63 A", "review_status": "confirmed", "note": "Chose photo evidence"}
+```
+
+- `review_status` is `confirmed`, `edited` or `not_available`. `confirmed` and `edited` need a value (`"63 A"` is stored as `63` for a field measured in `A`). `not_available` needs a `note`.
+- The decision is stored with the home. The AI output is not changed: `status`, `evidence` and `candidates` stay as they were, and the AI's value is kept as `original_value`. The reviewed field gets `value`, `review_status` and `review_note`.
+- The response is the updated survey, with the conflict counts and `open_items` already recomputed. The web app's `/api/surveys/{id}` routes read the same decisions.
+
+For the web app, a conflict is the flag `kind: "conflict"`. Its field evidence has one item per competing value with `value` set. Other evidence items omit `value`, because the UI treats a missing key and `null` differently.
+
 ## Other responses
 
 `POST /api/runs` (202), `GET /api/runs/{run_id}` while queued or running:

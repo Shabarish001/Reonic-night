@@ -152,7 +152,7 @@ async def test_submit_blocked_while_items_are_open_and_list_reports_open_items()
         # 1 open field (missing main fuse) + 1 loose flag (the run had no memo or notes), per src/lib/open-items.ts
         assert item["status"] == "review" and item["openItems"] == 2 and "openFlags" in item
         blocked = await c.post(f"/api/surveys/{sid}/submit", headers=HEADERS)
-        assert blocked.status_code == 409 and blocked.json()["code"] == "open_items" and isinstance(blocked.json()["error"], str)
+        assert blocked.status_code == 409 and blocked.json()["code"] == "OPEN_ITEMS" and isinstance(blocked.json()["error"], str)
         r1 = await c.post(f"/api/surveys/{sid}/flags/flag-electrical.main_fuse/resolve", json={"resolution": "not_available", "note": "No fuse"}, headers=HEADERS)
         assert r1.status_code == 200
         still = await c.post(f"/api/surveys/{sid}/submit", headers=HEADERS)
@@ -173,7 +173,8 @@ def test_conflict_evidence_carries_one_value_per_source_and_others_omit_the_key(
     field = {
         "status": "conflicting",
         "evidence": [photo_a, photo_b, memo],
-        "candidates": [{"value": 63.0, "evidence": [photo_b]}, {"value": 40.0, "evidence": [memo]}],
+        # the heading comes first, but the item that states the value is the one the UI should show
+        "candidates": [{"value": 63.0, "evidence": [photo_a, photo_b]}, {"value": 40.0, "evidence": [memo]}],
     }
     ev = _evidence(field, {})
     valued = [e for e in ev if "value" in e]

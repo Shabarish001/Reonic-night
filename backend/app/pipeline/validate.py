@@ -56,7 +56,7 @@ def source_label(o: Observation) -> str:
     return f"photo: {o.image_type}" if o.image_type else "photo"
 
 
-def evidence_for(o: Observation) -> EvidenceRef:
+def evidence_for(o: Observation, value: Any = None) -> EvidenceRef:
     return EvidenceRef(
         asset_id=o.asset_id,
         type=o.asset_kind or ("image" if o.source_type.value == "image" else "text"),
@@ -64,7 +64,34 @@ def evidence_for(o: Observation) -> EvidenceRef:
         observation=o.statement,
         observation_id=o.id,
         excerpt=o.quote,
+        value=value,
     )
+
+
+def _plain(v: Any) -> Any:
+    """63.0 -> 63, so every consumer shows the number the label or memo states."""
+    return int(v) if isinstance(v, float) and v.is_integer() else v
+
+
+def _compare_key(v: Any) -> Any:
+    """Equality key for competing values: 63, 63.0, '63' and '63 A' are the same claim; '80 A' is not."""
+    if isinstance(v, bool) or v is None:
+        return v
+    if isinstance(v, (int, float)):
+        return ("n", float(v))
+    s = str(v).strip()
+    m = _NUM_RE.match(s)
+    if m:
+        return ("n", float(m.group(1).replace(",", ".")))
+    return ("t", " ".join(s.casefold().split()))
+
+
+def _conflict_reason(candidates: list[Candidate], unit: str | None) -> str | None:
+    claims = [(c.evidence[0].source, c.value) for c in candidates if c.evidence and c.value is not None]
+    if len(claims) < 2:
+        return None
+    u = f" {unit}" if unit else ""
+    return "; ".join(f"{src} says {_plain(v)}{u}" for src, v in claims) + ". The sources disagree."
 
 
 def coerce_value(value: Any, spec: SchemaField | None) -> tuple[Any, bool]:
@@ -153,9 +180,9 @@ def build_field(rf: ReconField | None, spec: SchemaField | None, key: str, ctx: 
 
     candidates: list[Candidate] = []
     for c in rf.candidates:
-        refs = [evidence_for(o) for oid in c.observation_ids if (o := ctx.get(oid))]
+        refs = [evidence_for(o, _plain(c.value)) for oid in c.observation_ids if (o := ctx.get(oid))]
         if refs:
-            candidates.append(Candidate(value=c.value, evidence=refs))
+            candidates.append(Candidate(value=_plain(c.value), evidence=refs))
 
     value, ok = coerce_value(rf.value, spec)
     if not ok:
@@ -165,6 +192,13 @@ def build_field(rf: ReconField | None, spec: SchemaField | None, key: str, ctx: 
         value = None
         if status in (FieldStatus.observed, FieldStatus.inferred):
             status = FieldStatus.uncertain
+
+    # Safety net: two supported sources with different values are a conflict, whatever status the model chose.
+    if status in (FieldStatus.observed, FieldStatus.inferred, FieldStatus.uncertain):
+        distinct = {_compare_key(c.value) for c in candidates if c.value is not None and c.evidence}
+        if len(distinct) >= 2:
+            status, value = FieldStatus.conflicting, None
+            flags.append(Flag(code="conflict_detected", message="Sources give different values, so the field was marked conflicting instead of choosing one", severity=FlagSeverity.warning, field_key=key))
 
     if status in (FieldStatus.observed, FieldStatus.inferred):
         if value is None or not evidence:
@@ -206,9 +240,18 @@ def build_field(rf: ReconField | None, spec: SchemaField | None, key: str, ctx: 
     if status == FieldStatus.missing and spec and spec.required:
         flags.append(Flag(code="required_missing", message="Required field has no supporting information", severity=FlagSeverity.blocking, field_key=key))
 
+    # Each evidence item states what its own source says: the competing value it supports (conflict), else the field value.
+    claim: dict[str, Any] = {}
+    for c in candidates:
+        for e in c.evidence:
+            claim.setdefault(e.observation_id, c.value)
+    for e in evidence:
+        e.value = claim.get(e.observation_id) if status == FieldStatus.conflicting else _plain(value)
+
     return FieldResult(
-        field=key, label=label, category=category, value=value, unit=unit, status=status, confidence=confidence,
+        field=key, label=label, category=category, value=_plain(value), unit=unit, status=status, confidence=confidence,
         evidence=evidence, flags=flags, follow_up=follow_up, candidates=candidates,
+        conflict_reason=_conflict_reason(candidates, unit) if status == FieldStatus.conflicting else None,
     )
 
 

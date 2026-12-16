@@ -171,6 +171,7 @@ class ExtractionRunner:
             "total_seconds": total,
             "stage_seconds": stage_seconds,
             "field_counts": counts,
+            "conflicting_fields": counts.get("conflicting", 0),
             "reconcile": {"ok": recon is not None, **rec_tokens},
             "input_tokens": metrics.get("input_tokens", 0) + (usage.input_tokens if usage else 0),
             "output_tokens": metrics.get("output_tokens", 0) + (usage.output_tokens if usage else 0),

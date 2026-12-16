@@ -97,6 +97,9 @@ class EvidenceRef(BaseModel):
     observation: str = ""  # the extracted observation statement
     observation_id: str = Field(min_length=1)
     excerpt: str | None = None  # exact visible marking or transcript quote
+    # What this source alone says. For a conflicting field: the competing value this item supports
+    # (null if it supports none of them). For other fields: the field's value.
+    value: Any | None = None
 
 
 class Flag(BaseModel):
@@ -125,11 +128,18 @@ class FieldResult(BaseModel):
     flags: list[Flag] = []
     follow_up: str | None = None
     candidates: list[Candidate] = []
+    conflict_reason: str | None = None  # why sources disagree (only when status is conflicting)
+    # Installer review, overlaid at read time from homes.metadata. The AI output above is never changed.
+    review_status: Literal["confirmed", "edited", "not_available"] | None = None
+    review_note: str | None = None
+    original_value: Any | None = None  # the AI's value before an installer edit
 
     @model_validator(mode="after")
     def _check_consistency(self):
         if not self.label:
             self.label = self.field.split(".")[-1].replace("_", " ").capitalize()
+        if self.review_status is not None:
+            return self  # an installer decision may set a value on a field the AI left open
         s = self.status
         if s in (FieldStatus.missing, FieldStatus.conflicting, FieldStatus.not_applicable) and self.value is not None:
             raise ValueError(f"value must be null when status is {s.value}")
@@ -154,6 +164,7 @@ class SurveyResult(BaseModel):
     fields: list[FieldResult]
     flags: list[Flag] = []
     metrics: RunMetrics = RunMetrics()
+    open_items: int | None = None  # what still needs the installer before submit (computed at read time)
 
 
 # ---------- Reconciliation output (model returns this; deterministic validation follows) ----------
@@ -277,6 +288,16 @@ class HomeOut(BaseModel):
     label: str
     created_at: datetime
     metadata: dict[str, Any] = {}
+    status: str | None = None  # capturing | processing | review | submitted (list endpoint only)
+    open_items: int | None = None  # items left before submit (list endpoint only)
+
+
+class FieldReview(BaseModel):
+    """Installer decision on one survey field (PATCH /api/homes/{id}/survey/fields/{field})."""
+
+    value: str | float | int | bool | None = None
+    review_status: Literal["confirmed", "edited", "not_available"]
+    note: str | None = Field(default=None, max_length=1000)
 
 
 class AssetOut(BaseModel):

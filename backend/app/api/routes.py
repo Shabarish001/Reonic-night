@@ -75,7 +75,7 @@ async def survey_schema(settings: Settings = Depends(get_app_settings)) -> Surve
     return schema_for(settings)
 
 
-@api.post("/homes", status_code=201)
+@api.post("/homes", status_code=201, response_model=HomeOut, response_model_exclude={"status", "open_items"})
 async def create_home(body: HomeCreate, repo: Repository = Depends(get_repo)) -> HomeOut:
     row = await repo.create_home(body.label, body.metadata)
     log.info("home created id=%s", row["id"])
@@ -141,8 +141,17 @@ async def _rollback(repo: Repository, storage: Storage, uploaded: list[tuple[UUI
 
 # ---------- Homes / assets (read) ----------
 @api.get("/homes")
-async def list_homes(repo: Repository = Depends(get_repo)) -> list[HomeOut]:
-    return [HomeOut.model_validate(r) for r in await repo.list_homes()]
+async def list_homes(repo: Repository = Depends(get_repo), settings: Settings = Depends(get_app_settings)) -> list[HomeOut]:
+    """Homes with `status` and `open_items` (items the installer must resolve before submit)."""
+    from app.api.frontend import overviews  # deferred: frontend.py imports this module
+
+    homes = await repo.list_homes()
+    try:
+        extra = await overviews(repo, settings, homes)
+    except Exception:  # the plain list must still work if the overview queries fail
+        log.warning("home overview unavailable", exc_info=True)
+        extra = {}
+    return [HomeOut.model_validate({**h, **extra.get(h["id"], {})}) for h in homes]
 
 
 @api.get("/homes/{home_id}/assets", responses={404: {"model": ErrorResponse}})
@@ -247,14 +256,23 @@ async def reconcile_again(run_id: UUID, request: Request, repo: Repository = Dep
 
 
 @api.get("/homes/{home_id}/survey", responses={404: {"model": ErrorResponse}})
-async def get_survey(home_id: UUID, repo: Repository = Depends(get_repo)) -> SurveyResult:
-    """Latest completed or partial survey."""
-    if await repo.get_home(home_id) is None:
+async def get_survey(
+    home_id: UUID, repo: Repository = Depends(get_repo), settings: Settings = Depends(get_app_settings)
+) -> SurveyResult:
+    """Latest completed or partial survey, with installer reviews applied.
+
+    The AI output is unchanged. Reviewed fields carry `review_status`/`review_note`, and `metrics.conflicting_fields`
+    and `open_items` reflect the current review state.
+    """
+    from app.api.frontend import review_overlay  # deferred: frontend.py imports this module
+
+    home = await repo.get_home(home_id)
+    if home is None:
         raise NotFoundError("Home not found")
     row = await repo.get_latest_survey(home_id)
     if row is None:
         raise NotFoundError("No survey available yet", code="survey_not_ready")
-    return SurveyResult.model_validate(row["result"])
+    return SurveyResult.model_validate(review_overlay(row["result"], home.get("metadata") or {}, settings))
 
 
 # ---------- Evaluation (ground truth is used only here, never by the pipeline) ----------

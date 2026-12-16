@@ -68,6 +68,9 @@ All `/api/*` routes require the header `X-API-Key: <API_KEY>`.
 | GET | /api/homes, /api/homes/{id}/assets, /api/assets/{id}/url | Listing and signed preview URLs |
 | POST | /api/runs/{id}/reconcile | Repeat reconciliation from stored observations |
 | GET/POST | /api/runs/{id}/evaluation | Evaluation against ground truth; `available:false` if none |
+| PATCH | /api/homes/{id}/survey/fields/{field} | Installer review of one field (`value`, `review_status`, `note`); see `FRONTEND_API.md` |
+
+`GET /api/homes` also returns `status` and `open_items`. `GET /api/homes/{id}/survey` returns `open_items` and `metrics.conflicting_fields`, with installer reviews applied.
 
 Errors on `/api/homes` and `/api/runs` have the shape `{"error": {"code": "...", "message": "..."}}`. The web app's routes (`/api/surveys/...`, `/api/template`) return `{"error": "<message>", "code": "..."}` as its contract requires.
 

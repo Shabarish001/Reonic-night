@@ -110,6 +110,20 @@ class FakeRepo:
         rows = [r for r in self.runs.values() if r["home_id"] == str(home_id)]
         return dict(rows[-1]) if rows else None
 
+    async def latest_surveys_for_homes(self, home_ids):
+        out = {}
+        for s in self.surveys.values():
+            if s["home_id"] in home_ids:
+                out[s["home_id"]] = s
+        return out
+
+    async def latest_runs_for_homes(self, home_ids):
+        out = {}
+        for r in self.runs.values():
+            if r["home_id"] in home_ids:
+                out[r["home_id"]] = dict(r)
+        return out
+
     async def get_asset(self, asset_id):
         return self.assets.get(str(asset_id))
 

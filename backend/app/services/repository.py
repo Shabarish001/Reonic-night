@@ -21,6 +21,8 @@ class Repository(Protocol):
     async def update_home_metadata(self, home_id: UUID, metadata: dict) -> dict: ...
     async def update_asset(self, asset_id: UUID, patch: dict) -> dict: ...
     async def latest_run_for_home(self, home_id: UUID) -> dict | None: ...
+    async def latest_surveys_for_homes(self, home_ids: list[str]) -> dict[str, dict]: ...
+    async def latest_runs_for_homes(self, home_ids: list[str]) -> dict[str, dict]: ...
     async def get_asset(self, asset_id: UUID) -> dict | None: ...
     async def get_survey_by_run(self, run_id: UUID) -> dict | None: ...
     async def save_evaluation(self, run_id: UUID, metrics: dict, details: dict) -> dict: ...
@@ -146,6 +148,21 @@ class SupabaseRepository:
             "PATCH", "/rest/v1/assets", params={"id": f"eq.{asset_id}"}, json=patch, headers=_RETURN
         )
         return r.json()[0]
+
+    async def _latest_per_home(self, table: str, select: str, home_ids: list[str]) -> dict[str, dict]:
+        if not home_ids:
+            return {}
+        rows = await self._select(table, {"select": select, "home_id": f"in.({','.join(home_ids)})", "order": "created_at.desc"})
+        out: dict[str, dict] = {}
+        for r in rows:  # newest first, keep the first row per home
+            out.setdefault(r["home_id"], r)
+        return out
+
+    async def latest_surveys_for_homes(self, home_ids: list[str]) -> dict[str, dict]:
+        return await self._latest_per_home("surveys", "home_id,result,created_at", home_ids)
+
+    async def latest_runs_for_homes(self, home_ids: list[str]) -> dict[str, dict]:
+        return await self._latest_per_home("pipeline_runs", "id,home_id,status,stage,created_at", home_ids)
 
     async def latest_run_for_home(self, home_id: UUID) -> dict | None:
         rows = await self._select("pipeline_runs", {"home_id": f"eq.{home_id}", "order": "created_at.desc", "limit": "1"})
