@@ -219,17 +219,40 @@ def build_template(survey: dict | None, schema: Any) -> dict:
     }
 
 
+def _plain(v: Any) -> Any:
+    """63.0 -> 63, so the UI shows the same number the memo or label states."""
+    if isinstance(v, float) and v.is_integer():
+        return int(v)
+    return _prim(v)
+
+
 def _evidence(f: dict, obs: dict[str, dict]) -> list[dict]:
+    """Evidence for the UI. For a conflict, one representative item per competing value carries `value`
+    (what that source alone says) so the installer can pick one. Every other item omits the key."""
+    refs: list[dict] = []
+    seen: set[str] = set()
+    rep_value: dict[str, Any] = {}
+    if f["status"] == "conflicting":
+        for c in f.get("candidates", []):
+            ev = c.get("evidence") or []
+            if ev:
+                rep_value[ev[0]["observation_id"]] = _plain(c.get("value"))
+                refs.append(ev[0])
+                seen.add(ev[0]["observation_id"])
+    refs += [e for e in f.get("evidence", []) if e["observation_id"] not in seen]
+
     out: list[dict] = []
-    for e in f.get("evidence", []):
+    for e in refs:
         o = obs.get(e["observation_id"], {})
         if e["type"] == "image":
-            out.append({"kind": "photo", "photoId": e["asset_id"], "caption": e.get("excerpt") or e.get("observation")})
+            item: dict[str, Any] = {"kind": "photo", "photoId": e["asset_id"], "caption": e.get("excerpt") or e.get("observation")}
         else:
-            item: dict[str, Any] = {"kind": "memo", "quote": e.get("excerpt") or e.get("observation") or ""}
+            item = {"kind": "memo", "quote": e.get("excerpt") or e.get("observation") or ""}
             if o.get("timestamp_start_s") is not None:
                 item["startSec"] = o["timestamp_start_s"]
-            out.append(item)
+        if e["observation_id"] in rep_value:
+            item["value"] = rep_value[e["observation_id"]]
+        out.append(item)
     return out
 
 

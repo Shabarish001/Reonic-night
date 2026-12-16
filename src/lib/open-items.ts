@@ -14,6 +14,9 @@ export function openItems(survey: Pick<Survey, "template" | "fields" | "flags">)
     .filter((f): f is NonNullable<typeof f> => !!f)
     .filter((f) => flagged.has(f.key) || (f.status === "ai" && (f.confidence === "low" || f.value === null)))
     .map((f) => f.key);
+  // Conflicts (memo vs photo) first: they are the ones only the installer can settle
+  const conflicts = new Set(open.filter((f) => f.kind === "conflict" && f.fieldKey).map((f) => f.fieldKey!));
+  fields.sort((a, b) => Number(conflicts.has(b)) - Number(conflicts.has(a)));
   const looseFlags = open.filter((f) => !f.fieldKey).map((f) => f.id);
-  return { fields, looseFlags, count: fields.length + looseFlags.length };
+  return { fields, looseFlags, conflicts, count: fields.length + looseFlags.length };
 }

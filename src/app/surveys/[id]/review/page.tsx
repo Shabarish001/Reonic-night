@@ -47,7 +47,9 @@ export default function ReviewPage() {
   };
   const doSubmit = () => submit.mutate(undefined, { onSuccess: () => router.push(paths.done(id)) });
 
-  const open = survey.flags.filter((f) => !f.resolved);
+  const open = survey.flags
+    .filter((f) => !f.resolved)
+    .sort((a, b) => Number(b.kind === "conflict") - Number(a.kind === "conflict"));
   const needsYou = survey.fields.filter((f) => f.confidence === "low" && f.status === "ai").length;
   const filled = survey.fields.filter((f) => f.value !== null).length;
   const items = openItems(survey);
@@ -123,7 +125,8 @@ export default function ReviewPage() {
               {defs.map((d) => {
                 const f = survey.fields.find((x) => x.key === d.key);
                 if (!f) return null;
-                const attention = f.status === "ai" && (f.confidence === "low" || f.value === null);
+                const conflict = items.conflicts.has(d.key);
+                const attention = !conflict && f.status === "ai" && (f.confidence === "low" || f.value === null);
                 return (
                   <button
                     key={d.key}
@@ -132,6 +135,7 @@ export default function ReviewPage() {
                     className={cn(
                       "flex w-full items-center gap-3 px-3.5 py-3 text-left hover:bg-ink-50",
                       attention && "bg-medium-100/40 shadow-[inset_3px_0_0_var(--color-medium-600)]",
+                      conflict && "bg-low-100/50 shadow-[inset_3px_0_0_var(--color-low-600)]",
                     )}
                   >
                     <div className="min-w-0 flex-1">
@@ -142,8 +146,16 @@ export default function ReviewPage() {
                     </div>
                     <div className="flex flex-col items-end gap-1">
                       <div className="flex gap-1">
-                        <StatusBadge status={f.status} />
-                        {f.status === "ai" && <ConfidenceBadge confidence={f.confidence} score={f.score} />}
+                        {conflict ? (
+                          <span className="flex items-center gap-1 rounded-full bg-low-600 px-2 py-0.5 text-[11px] font-semibold text-white">
+                            <GitCompareArrows className="size-3" /> Conflict
+                          </span>
+                        ) : (
+                          <>
+                            <StatusBadge status={f.status} />
+                            {f.status === "ai" && <ConfidenceBadge confidence={f.confidence} score={f.score} />}
+                          </>
+                        )}
                       </div>
                       <EvidenceIcons evidence={f.evidence} />
                     </div>

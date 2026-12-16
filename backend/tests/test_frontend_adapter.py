@@ -163,6 +163,27 @@ async def test_submit_blocked_while_items_are_open_and_list_reports_open_items()
         assert ok.status_code == 200 and ok.json()["status"] == "submitted"
 
 
+def test_conflict_evidence_carries_one_value_per_source_and_others_omit_the_key():
+    from app.api.frontend import _evidence
+
+    def ref(oid, kind, asset, excerpt):
+        return {"asset_id": asset, "type": kind, "source": "s", "observation": excerpt, "observation_id": oid, "excerpt": excerpt}
+
+    photo_a, photo_b, memo = ref("o1", "image", "a1", "MAIN FUSE"), ref("o2", "image", "a1", "63 A"), ref("o3", "text", "t1", "Main fuse is 40 A.")
+    field = {
+        "status": "conflicting",
+        "evidence": [photo_a, photo_b, memo],
+        "candidates": [{"value": 63.0, "evidence": [photo_b]}, {"value": 40.0, "evidence": [memo]}],
+    }
+    ev = _evidence(field, {})
+    valued = [e for e in ev if "value" in e]
+    assert [(e["kind"], e["value"]) for e in valued] == [("photo", 63), ("memo", 40)]  # 63.0 shown as 63
+    assert len(ev) == 3 and "value" not in next(e for e in ev if e.get("caption") == "MAIN FUSE")  # key omitted, not null
+    # A normal field never sets `value` on evidence
+    plain = _evidence({"status": "observed", "evidence": [photo_b], "candidates": []}, {})
+    assert plain == [{"kind": "photo", "photoId": "a1", "caption": "63 A"}]
+
+
 async def test_errors_use_frontend_shape_and_contract_fields():
     c, *_ = make()
     async with c:
