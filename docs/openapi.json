@@ -145,6 +145,10 @@
           },
           "openFlags": {
             "type": "number"
+          },
+          "openItems": {
+            "type": "number",
+            "description": "Things the installer still has to resolve before Submit: open flags + untouched low-confidence or empty fields. status review + openItems > 0 = In progress; status submitted = Plan-ready"
           }
         },
         "required": [
@@ -155,7 +159,8 @@
           "createdAt",
           "scheduledAt",
           "photoCount",
-          "openFlags"
+          "openFlags",
+          "openItems"
         ]
       },
       "SurveyStatus": {

@@ -31,7 +31,7 @@ Notes: a survey id is the backend home UUID. The backend generates the field lis
 | 2 | Capture photos | `/surveys/:id/capture` | Add photo (camera or library); tag top-left (Roof, Meter cabinet, Heating, Space, Other), × to remove; “still missing” hint; Back / Next |
 | 3 | Voice memo | `/surveys/:id/memo` | Record up to 30 s, play, re-record. After recording the audio is sent to the back end for speech-to-text and the transcript fills an editable notes box → Generate survey |
 | 4 | Processing | `/surveys/:id/processing` | Progress per section, shows the photo or memo snippet being read right now |
-| 5 | Review survey | `/surveys/:id/review` | Flags on top (tap jumps to the field), fields by section with value + High/Medium/Low, tap for evidence, edit or confirm; Submit warns if flags are open |
+| 5 | Review survey | `/surveys/:id/review` | Flags on top (tap jumps to the field), fields by section with value + High/Medium/Low, tap for evidence, edit or confirm; Save draft (back to the list as In progress) or Submit (disabled until every open item is resolved; “N items left” jumps to the first) |
 | 6 | Resolve flag | sheet on page 5 | What is missing and why; add a photo or say it (re-runs only that section), or mark Not available with a reason |
 | 7 | Submitted | `/surveys/:id/done` | Confirmation, summary (fields completed, checked, not available) → New site visit |
 
@@ -90,6 +90,14 @@ The front end never calls a speech-to-text service itself (no keys in the browse
 2. **New:** `POST /api/assets/{asset_id}/transcript` → `200 {"asset_id": "...", "transcript": "...", "language": "en"}`. Run the same speech step the pipeline uses in `speech_extraction` (e.g. Whisper), and store the result so the pipeline can reuse it instead of transcribing twice. Errors use the standard `{"error": {"code", "message"}}`.
 
 The pipeline should treat the memo notes the installer saves (the edited transcript) as the source of truth over the raw transcript.
+
+#### Ask for the FastAPI back end: draft vs submitted
+
+The review page has **Save draft** and **Submit**. Every edit is already saved as it happens, so Save draft only leaves the page; the home list then shows the visit as **In progress** with “N items left”. Only Submit makes it **Plan-ready**.
+
+1. Keep a home in a draft state after the pipeline finishes (front end: `status: "review"`). Field edits (`PATCH`) and flag resolutions keep it a draft. Only `POST .../submit` moves it to submitted (front end: `status: "submitted"` → Plan-ready).
+2. `GET /api/homes` (front end: `GET /api/surveys`) returns per home: `status` and `open_items` (front end: `openItems`). Open items = open flags + fields that are still AI-only with low confidence or no value. The front end computes the same rule in `src/lib/open-items.ts`.
+3. `POST .../submit` returns `409 {"error": {"code": "OPEN_ITEMS", ...}}` while `open_items > 0`. The Submit button is disabled in that case anyway.
 
 ### 2. Switching from mocks to the real API
 

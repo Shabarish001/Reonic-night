@@ -33,7 +33,7 @@ function useSurveyMutation<V>(id: string, fn: (v: V) => Promise<unknown>) {
     onSuccess: (data) => {
       if (data && typeof data === "object" && "template" in data) qc.setQueryData(qk.survey(id), data as Survey);
       qc.invalidateQueries({ queryKey: qk.survey(id) });
-      qc.invalidateQueries({ queryKey: qk.surveys });
+      qc.invalidateQueries({ queryKey: qk.surveys, refetchType: "all" }); // refresh the home list now, not on its next mount
     },
   });
 }

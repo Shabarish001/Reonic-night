@@ -3,6 +3,7 @@
  * src/contract/api.ts against the in-browser mock db.
  * The real back end must implement the same routes with the same shapes.
  */
+import { openItems } from "@/lib/open-items";
 import { http, HttpResponse, delay } from "msw";
 import {
   CreateSurveyBody,
@@ -132,6 +133,7 @@ export const handlers = [
       scheduledAt: s.scheduledAt,
       photoCount: s.photos.length,
       openFlags: s.flags.filter((f) => !f.resolved).length,
+      openItems: s.status === "review" ? openItems(s).count : 0,
     }));
     return HttpResponse.json(list);
   }),
@@ -312,6 +314,12 @@ export const handlers = [
     const s = findSurvey(params.id as string);
     if (!s) return notFound();
     await delay(400);
+    if (openItems(s).count > 0) {
+      return HttpResponse.json(
+        { error: { code: "OPEN_ITEMS", message: "Resolve every open item before submitting." } },
+        { status: 409 },
+      );
+    }
     const next: Survey = { ...s, status: "submitted", submittedAt: new Date().toISOString() };
     putSurvey(next);
     return HttpResponse.json(next);

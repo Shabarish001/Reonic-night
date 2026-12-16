@@ -1,11 +1,13 @@
 "use client";
 
-import { Check, Home, Loader2, Plus } from "lucide-react";
+import { Check, Home, Loader2, PencilLine, Plus } from "lucide-react";
 import Link from "next/link";
 import { ErrorBlock, LoadingBlock } from "@/components/shell";
 import { buttonVariants } from "@/components/ui/button";
 import type { SurveySummary } from "@/contract/schemas";
 import { useSurveys } from "@/lib/queries";
+import { useFlash } from "@/stores/review";
+import { useEffect } from "react";
 import { paths } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
@@ -28,9 +30,17 @@ function hrefFor(s: SurveySummary) {
 /** Page 1 · Site visits */
 export default function SiteVisitsPage() {
   const { data, isLoading, error } = useSurveys();
+  const { flash, setFlash } = useFlash();
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(null), 2500);
+    return () => clearTimeout(t);
+  }, [flash, setFlash]);
+  // In progress first (come back and finish), then not started, then done today
+  const rank = (s: SurveySummary) => (s.status === "review" || s.status === "processing" ? 0 : s.status === "capturing" ? 1 : 2);
   const today = (data ?? [])
     .filter((s) => s.status !== "submitted" || isToday(s.scheduledAt ?? s.createdAt))
-    .sort((a, b) => (a.scheduledAt ?? a.createdAt).localeCompare(b.scheduledAt ?? b.createdAt));
+    .sort((a, b) => rank(a) - rank(b) || (a.scheduledAt ?? a.createdAt).localeCompare(b.scheduledAt ?? b.createdAt));
   const earlier = (data ?? []).filter((s) => !today.includes(s));
   const nextId = today.find((s) => s.status === "capturing")?.id;
   const now = new Date();
@@ -68,6 +78,11 @@ export default function SiteVisitsPage() {
           </>
         )}
       </main>
+      {flash && (
+        <div className="fixed inset-x-0 top-4 z-50 mx-auto flex w-fit items-center gap-2 rounded-full bg-ink-950 px-4 py-2 text-sm font-medium text-white shadow-lg">
+          <Check className="size-4" /> {flash}
+        </div>
+      )}
       <div className="sticky bottom-0 bg-gradient-to-t from-ink-50 via-ink-50 to-transparent px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-6">
         <Link href={paths.newVisit} className={buttonVariants({ size: "lg", className: "h-14 w-full rounded-2xl text-base" })}>
           <Plus className="!size-5" /> New home
@@ -80,29 +95,36 @@ export default function SiteVisitsPage() {
 function VisitRow({ s, next }: { s: SurveySummary; next?: boolean }) {
   const done = s.status === "submitted";
   const busy = s.status === "processing";
-  const sub = [s.address, s.scheduledAt && !done ? time(s.scheduledAt) : null].filter(Boolean).join(" · ");
+  const draft = s.status === "review";
+  const sub = draft
+    ? s.openItems > 0
+      ? `${s.openItems} ${s.openItems === 1 ? "item" : "items"} left`
+      : "Ready to submit"
+    : busy
+      ? "Processing…"
+      : [s.customerName ? s.address : null, s.scheduledAt && !done ? time(s.scheduledAt) : null].filter(Boolean).join(" · ");
   return (
     <Link href={hrefFor(s)} className="flex items-center gap-4 rounded-2xl border border-ink-200 bg-white p-4 transition-colors hover:border-ink-300">
       <span
         className={cn(
           "flex size-11 shrink-0 items-center justify-center rounded-xl",
-          done ? "bg-high-100 text-high-600" : "bg-brand-100 text-brand-600",
+          done ? "bg-high-100 text-high-600" : draft || busy ? "bg-medium-100 text-medium-600" : "bg-brand-100 text-brand-600",
         )}
       >
-        {done ? <Check className="size-5" /> : busy ? <Loader2 className="size-5 animate-spin" /> : <Home className="size-5" />}
+        {done ? <Check className="size-5" /> : busy ? <Loader2 className="size-5 animate-spin" /> : draft ? <PencilLine className="size-5" /> : <Home className="size-5" />}
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-[17px] font-semibold">{s.customerName || s.address}</p>
-        <p className="truncate text-sm text-ink-500">{s.customerName ? sub : sub.replace(`${s.address} · `, "")}</p>
+        <p className={cn("truncate text-sm", draft && s.openItems > 0 ? "font-medium text-medium-600" : "text-ink-500")}>{sub}</p>
       </div>
       {done ? (
         <span className="text-sm font-semibold text-high-600">Plan-ready</span>
+      ) : draft || busy ? (
+        <span className="rounded-full bg-medium-100 px-3 py-1 text-sm font-semibold text-medium-600">In progress</span>
       ) : next ? (
         <span className="rounded-full bg-ink-950 px-3 py-1 text-sm font-semibold text-white">Next</span>
-      ) : s.status === "review" ? (
-        <span className="text-sm font-semibold text-brand-600">Review{s.openFlags ? ` · ${s.openFlags}` : ""}</span>
       ) : (
-        <span className="text-sm font-medium text-ink-500">{busy ? "Processing" : "In progress"}</span>
+        <span className="text-sm font-medium text-ink-500">Not started</span>
       )}
     </Link>
   );

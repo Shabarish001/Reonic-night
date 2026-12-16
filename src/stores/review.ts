@@ -16,3 +16,7 @@ export const useReview = create<ReviewState>((set) => ({
   showField: (openField) => set({ openField, openFlag: null }),
   showFlag: (openFlag) => set({ openFlag, openField: null }),
 }));
+
+/** One-shot toast shown on the next screen (e.g. "Draft saved" on the home list). */
+type FlashState = { flash: string | null; setFlash: (m: string | null) => void };
+export const useFlash = create<FlashState>((set) => ({ flash: null, setFlash: (flash) => set({ flash }) }));
