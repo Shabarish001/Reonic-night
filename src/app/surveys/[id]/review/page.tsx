@@ -2,8 +2,7 @@
 
 import { AlertTriangle, Camera, ChevronRight, CircleHelp, GitCompareArrows, NotebookPen, Send } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
-import { Sheet } from "@/components/ui/sheet";
+import { useEffect } from "react";
 import { ConfidenceBadge, StatusBadge } from "@/components/confidence";
 import { EvidenceIcons } from "@/components/evidence";
 import { FieldSheet } from "@/components/review/field-sheet";
@@ -15,7 +14,8 @@ import type { Flag, Survey } from "@/contract/schemas";
 import { useSubmit, useSurvey } from "@/lib/queries";
 import { paths } from "@/lib/routes";
 import { cn, formatValue } from "@/lib/utils";
-import { useReview } from "@/stores/review";
+import { openItems } from "@/lib/open-items";
+import { useFlash, useReview } from "@/stores/review";
 
 export default function ReviewPage() {
   const { id } = useParams<{ id: string }>();
@@ -23,7 +23,17 @@ export default function ReviewPage() {
   const { data: survey, isLoading, error } = useSurvey(id);
   const submit = useSubmit(id);
   const { openField, openFlag, showField, showFlag } = useReview();
-  const [confirmSubmit, setConfirmSubmit] = useState(false);
+  const setFlash = useFlash((s) => s.setFlash);
+
+  // Coming back to an in-progress draft: return to the field last opened
+  useEffect(() => {
+    if (!survey) return;
+    const last = sessionStorage.getItem(`svc-last-field-${id}`);
+    if (last) document.getElementById(`field-${last}`)?.scrollIntoView({ block: "center" });
+  }, [id, survey?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (openField) sessionStorage.setItem(`svc-last-field-${id}`, openField);
+  }, [id, openField]);
 
   if (isLoading) return <MobileShell title="Review"><LoadingBlock /></MobileShell>;
   if (error || !survey) return <MobileShell title="Review"><ErrorBlock error={error} /></MobileShell>;
@@ -40,13 +50,21 @@ export default function ReviewPage() {
   const open = survey.flags.filter((f) => !f.resolved);
   const needsYou = survey.fields.filter((f) => f.confidence === "low" && f.status === "ai").length;
   const filled = survey.fields.filter((f) => f.value !== null).length;
-  // fields that still need the installer, in screen order: open flag on it, or untouched low/empty
-  const flagged = new Set(open.flatMap((f) => (f.fieldKey ? [f.fieldKey] : [])));
-  const unresolved = survey.template.fields
-    .map((d) => survey.fields.find((f) => f.key === d.key))
-    .filter((f): f is NonNullable<typeof f> => !!f)
-    .filter((f) => flagged.has(f.key) || (f.status === "ai" && (f.confidence === "low" || f.value === null)))
-    .map((f) => f.key);
+  const items = openItems(survey);
+  const unresolved = items.fields;
+
+  /** Jump to the first thing left to resolve. */
+  const goToFirstOpen = () => {
+    if (items.fields[0]) {
+      document.getElementById(`field-${items.fields[0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(() => showField(items.fields[0]), 350);
+    } else if (items.looseFlags[0]) showFlag(items.looseFlags[0]);
+  };
+  const saveDraft = () => {
+    // Every edit is already saved as it happens (PATCH field / resolve flag); this just leaves the draft.
+    setFlash("Draft saved");
+    router.push(paths.visits);
+  };
 
   return (
     <MobileShell
@@ -54,15 +72,21 @@ export default function ReviewPage() {
       subtitle={`${survey.customerName} · Draft survey`}
       back={paths.visits}
       footer={
-        <Button
-          size="lg"
-          variant="brand"
-          className="w-full rounded-full"
-          disabled={submit.isPending}
-          onClick={() => (open.length > 0 ? setConfirmSubmit(true) : doSubmit())}
-        >
-          <Send /> {submit.isPending ? "Submitting…" : "Submit"}
-        </Button>
+        <div className="space-y-2">
+          {items.count > 0 && (
+            <button onClick={goToFirstOpen} className="w-full text-center text-sm font-semibold text-medium-600 hover:underline">
+              {items.count} {items.count === 1 ? "item" : "items"} left to resolve
+            </button>
+          )}
+          <div className="grid grid-cols-[1fr_1.4fr] gap-2">
+            <Button size="lg" variant="outline" className="rounded-full" onClick={saveDraft}>
+              Save draft
+            </Button>
+            <Button size="lg" variant="brand" className="rounded-full" disabled={items.count > 0 || submit.isPending} onClick={doSubmit}>
+              <Send /> {submit.isPending ? "Submitting…" : "Submit"}
+            </Button>
+          </div>
+        </div>
       }
     >
       {/* Photo strip */}
@@ -143,36 +167,6 @@ export default function ReviewPage() {
         }}
       />
       <FlagSheet survey={survey} flagId={openFlag} onClose={() => showFlag(null)} />
-      <Sheet
-        open={confirmSubmit}
-        onClose={() => setConfirmSubmit(false)}
-        initialSnap="auto"
-        title={`${open.length} ${open.length === 1 ? "flag is" : "flags are"} still open`}
-      >
-        <p className="text-sm text-ink-700">The planner may have to call you back about these:</p>
-        <ul className="mt-2 space-y-1 text-sm">
-          {open.map((f) => (
-            <li key={f.id} className="flex gap-2">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-low-600" /> {f.message}
-            </li>
-          ))}
-        </ul>
-        <div className="mt-5 grid gap-2">
-          <Button size="lg" onClick={() => setConfirmSubmit(false)}>
-            Review flags
-          </Button>
-          <Button
-            size="lg"
-            variant="outline"
-            onClick={() => {
-              setConfirmSubmit(false);
-              doSubmit();
-            }}
-          >
-            Submit anyway
-          </Button>
-        </div>
-      </Sheet>
     </MobileShell>
   );
 }

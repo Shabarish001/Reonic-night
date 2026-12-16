@@ -174,6 +174,10 @@ export const SurveySummary = Survey.pick({
   .extend({
     photoCount: z.number(),
     openFlags: z.number(),
+    openItems: z.number().openapi({
+      description:
+        "Things the installer still has to resolve before Submit: open flags + untouched low-confidence or empty fields. status review + openItems > 0 = In progress; status submitted = Plan-ready",
+    }),
   })
   .openapi("SurveySummary");
 
