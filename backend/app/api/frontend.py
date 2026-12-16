@@ -328,6 +328,7 @@ async def build_survey(repo: Repository, storage: Storage, settings: Settings, h
         "customerName": meta.get("customer_name", ""),
         "status": _status(home, run, survey),
         "createdAt": _iso(home["created_at"]),
+        "scheduledAt": _iso(meta.get("scheduled_at")),
         "submittedAt": _iso(meta.get("submitted_at")),
         "template": build_template(survey, schema_for(settings)),
         "photos": list(photos),
@@ -356,7 +357,7 @@ async def list_surveys(
         out.append(
             {
                 "id": b["id"], "address": b["address"], "customerName": b["customerName"], "status": b["status"],
-                "createdAt": b["createdAt"], "photoCount": len(b["photos"]), "openFlags": sum(not f["resolved"] for f in b["flags"]),
+                "createdAt": b["createdAt"], "scheduledAt": b["scheduledAt"], "photoCount": len(b["photos"]), "openFlags": sum(not f["resolved"] for f in b["flags"]),
             }
         )
     return out
@@ -627,4 +628,5 @@ async def accuracy(
             )
     c = res["counts"]
     return {"surveyId": str(survey_id), "score": res["field_accuracy"] or 0, "matched": c["correct"], "total": c["reference_fields"], "rows": rows}
+
 
