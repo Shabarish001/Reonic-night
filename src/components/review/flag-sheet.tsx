@@ -98,7 +98,7 @@ function Body({ survey, flagId, onClose }: { survey: Survey; flagId: string; onC
           ) : (
             <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Record and the transcript appears here, or type it" className="min-h-16" />
           )}
-          {transcribe.isError && <p className="text-xs text-low-600">Couldn’t transcribe the recording. Type it instead.</p>}
+          {transcribe.isError && <p className="text-xs text-low-600">{transcribe.error?.message || "Couldn’t transcribe the recording."} Type it instead.</p>}
           <Button
             className="w-full"
             disabled={!spoken || transcribe.isPending}
