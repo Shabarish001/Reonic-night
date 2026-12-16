@@ -20,7 +20,7 @@ type Mode = "choose" | "speak" | "not_available";
 export function FlagSheet({ survey, flagId, onClose }: { survey: Survey; flagId: string | null; onClose: () => void }) {
   const flag = survey.flags.find((f) => f.id === flagId && !f.resolved);
   return (
-    <Sheet open={!!flag} onClose={onClose} title={flag?.message ?? ""}>
+    <Sheet open={!!flag} onClose={onClose} title={flag?.message ?? ""} initialSnap="auto">
       {flag && <Body key={flag.id} survey={survey} flagId={flag.id} onClose={onClose} />}
     </Sheet>
   );
@@ -118,7 +118,6 @@ function Body({ survey, flagId, onClose }: { survey: Survey; flagId: string; onC
         ref={fileRef}
         type="file"
         accept="image/*"
-        capture="environment"
         hidden
         onChange={(e) => {
           const f = e.target.files?.[0];
