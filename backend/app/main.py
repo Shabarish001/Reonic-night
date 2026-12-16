@@ -1,4 +1,5 @@
 import asyncio
+import os
 import logging
 from contextlib import asynccontextmanager
 
@@ -56,7 +57,9 @@ def create_app(settings: Settings | None = None, *, repo=None, storage=None, pro
             client = SupabaseClient(settings)
             app.state.repo = SupabaseRepository(client)
             app.state.storage = SupabaseStorage(client)
-            stale = await app.state.repo.fail_stale_runs()
+            # On serverless hosts (Vercel) a new instance starts while another may still be running a pipeline,
+            # so "interrupted runs" can't be detected at startup there.
+            stale = 0 if os.environ.get("VERCEL") else await app.state.repo.fail_stale_runs()
             if stale:
                 log.warning("marked %d interrupted runs as failed after restart", stale)
         owned = [] if (repo and storage) else make_runner(app, schema)
