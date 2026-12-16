@@ -242,7 +242,7 @@ class ExtractionRunner:
                     out = await process_audio(
                         self.speech, self.provider, home_id=home_id, run_id=run_id, asset_id=asset_id, data=data,
                         mime_type=asset["mime_type"], filename=(asset.get("metadata") or {}).get("original_filename", "audio"),
-                        schema=self.schema,
+                        schema=self.schema, fallback_text=(asset.get("metadata") or {}).get("live_transcript"),
                     )
                 else:
                     out = AssetOutcome(asset_id=asset_id, kind=kind, error_code="unsupported_kind", error_message=kind)
@@ -284,4 +284,5 @@ class ExtractionRunner:
             await self._finish_failed(run_id, home_id, outcomes, t0, stage_seconds, [{"code": code, "message": message}], [])
         except Exception:
             log.error("could not persist failure state run=%s", run_id)
+
 

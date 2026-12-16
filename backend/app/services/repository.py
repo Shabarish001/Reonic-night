@@ -18,6 +18,9 @@ class Repository(Protocol):
     async def active_run_for_home(self, home_id: UUID) -> dict | None: ...
     async def fail_stale_runs(self) -> int: ...
     async def list_homes(self, limit: int = 100) -> list[dict]: ...
+    async def update_home_metadata(self, home_id: UUID, metadata: dict) -> dict: ...
+    async def update_asset(self, asset_id: UUID, patch: dict) -> dict: ...
+    async def latest_run_for_home(self, home_id: UUID) -> dict | None: ...
     async def get_asset(self, asset_id: UUID) -> dict | None: ...
     async def get_survey_by_run(self, run_id: UUID) -> dict | None: ...
     async def save_evaluation(self, run_id: UUID, metrics: dict, details: dict) -> dict: ...
@@ -130,5 +133,21 @@ class SupabaseRepository:
 
     async def get_evaluation(self, run_id: UUID) -> dict | None:
         rows = await self._select("evaluations", {"run_id": f"eq.{run_id}", "order": "created_at.desc", "limit": "1"})
+        return rows[0] if rows else None
+
+    async def update_home_metadata(self, home_id: UUID, metadata: dict) -> dict:
+        r = await self.c.request(
+            "PATCH", "/rest/v1/homes", params={"id": f"eq.{home_id}"}, json={"metadata": metadata}, headers=_RETURN
+        )
+        return r.json()[0]
+
+    async def update_asset(self, asset_id: UUID, patch: dict) -> dict:
+        r = await self.c.request(
+            "PATCH", "/rest/v1/assets", params={"id": f"eq.{asset_id}"}, json=patch, headers=_RETURN
+        )
+        return r.json()[0]
+
+    async def latest_run_for_home(self, home_id: UUID) -> dict | None:
+        rows = await self._select("pipeline_runs", {"home_id": f"eq.{home_id}", "order": "created_at.desc", "limit": "1"})
         return rows[0] if rows else None
 

@@ -98,6 +98,18 @@ class FakeRepo:
     async def list_homes(self, limit=100):
         return list(self.homes.values())
 
+    async def update_home_metadata(self, home_id, metadata):
+        self.homes[str(home_id)]["metadata"] = metadata
+        return self.homes[str(home_id)]
+
+    async def update_asset(self, asset_id, patch):
+        self.assets[str(asset_id)].update(patch)
+        return self.assets[str(asset_id)]
+
+    async def latest_run_for_home(self, home_id):
+        rows = [r for r in self.runs.values() if r["home_id"] == str(home_id)]
+        return dict(rows[-1]) if rows else None
+
     async def get_asset(self, asset_id):
         return self.assets.get(str(asset_id))
 
@@ -157,4 +169,5 @@ async def client(settings, repo, storage):
     app = create_app(settings, repo=repo, storage=storage)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app, raise_app_exceptions=False), base_url="http://test") as c:
         yield c
+
 

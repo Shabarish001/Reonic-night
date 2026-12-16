@@ -1,5 +1,7 @@
 # Frontend API
 
+> The Next.js app uses the contract in `src/contract/api.ts` (`/api/surveys/...`, `/api/template`), implemented by `backend/app/api/frontend.py` on top of the endpoints below. Both sets are served by the same FastAPI app. The sections below describe the underlying `/api/homes` and `/api/runs` endpoints, which remain available.
+
 Base URL (dev): `http://localhost:8000`. Interactive docs: `/docs` (Swagger), `/openapi.json`.
 
 Every `/api/*` request needs the header `X-API-Key: <API_KEY from backend .env>`. `/health` does not. Allowed browser origins come from `CORS_ORIGINS` in `.env` (default: localhost and 127.0.0.1 on ports 3000, 5173, 8080). Add your dev origin there if it differs.

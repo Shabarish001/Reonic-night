@@ -1,4 +1,4 @@
-import logging
+﻿import logging
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -43,28 +43,35 @@ class UpstreamError(AppError):
     code = "upstream_error"
 
 
-def _body(code: str, message: str, details=None) -> dict:
+FRONTEND_PREFIXES = ("/api/surveys", "/api/template")
+
+
+def _body(code: str, message: str, details=None, request: Request | None = None) -> dict:
+    if request is not None and request.url.path.startswith(FRONTEND_PREFIXES):
+        # Frontend contract (src/contract/schemas.ts ApiError): {"error": "<message>"}
+        return {"error": message, "code": code, "details": details}
     return {"error": {"code": code, "message": message, "details": details}}
 
 
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
-    async def _app_error(_: Request, exc: AppError):
+    async def _app_error(request: Request, exc: AppError):
         if exc.status_code >= 500:
             log.error("%s: %s", exc.code, exc.message)
-        return JSONResponse(_body(exc.code, exc.message, exc.details), status_code=exc.status_code)
+        return JSONResponse(_body(exc.code, exc.message, exc.details, request), status_code=exc.status_code)
 
     @app.exception_handler(RequestValidationError)
-    async def _validation(_: Request, exc: RequestValidationError):
+    async def _validation(request: Request, exc: RequestValidationError):
         # Report location and message only; never echo submitted input values.
         details = [{"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
-        return JSONResponse(_body("validation_error", "Request validation failed", details), status_code=422)
+        return JSONResponse(_body("validation_error", "Request validation failed", details, request), status_code=422)
 
     @app.exception_handler(StarletteHTTPException)
-    async def _http(_: Request, exc: StarletteHTTPException):
-        return JSONResponse(_body("http_error", str(exc.detail)), status_code=exc.status_code)
+    async def _http(request: Request, exc: StarletteHTTPException):
+        return JSONResponse(_body("http_error", str(exc.detail), None, request), status_code=exc.status_code)
 
     @app.exception_handler(Exception)
-    async def _unhandled(_: Request, exc: Exception):
+    async def _unhandled(request: Request, exc: Exception):
         log.exception("Unhandled error")
-        return JSONResponse(_body("internal_error", "Internal server error"), status_code=500)
+        return JSONResponse(_body("internal_error", "Internal server error", None, request), status_code=500)
+
