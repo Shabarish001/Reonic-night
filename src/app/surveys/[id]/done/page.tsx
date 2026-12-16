@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, CheckCircle2, Plus } from "lucide-react";
+import { Ban, CheckCircle2, Home } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { LoadingBlock, MobileShell, SectionTitle } from "@/components/shell";
@@ -15,8 +15,8 @@ export default function DonePage() {
   const { data: survey } = useSurvey(id);
 
   const footer = (
-    <Link href={paths.newVisit} className={buttonVariants({ variant: "brand", size: "lg", className: "w-full rounded-full" })}>
-      <Plus /> New site visit
+    <Link href={paths.visits} className={buttonVariants({ variant: "brand", size: "lg", className: "w-full rounded-full" })}>
+      <Home /> Back to site visits
     </Link>
   );
   if (!survey) return <MobileShell title="Submitted" footer={footer}><LoadingBlock /></MobileShell>;
