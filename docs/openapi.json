@@ -132,6 +132,14 @@
             "type": "string",
             "format": "date-time"
           },
+          "scheduledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Planned visit time, if booked (optional)"
+          },
           "photoCount": {
             "type": "number"
           },
@@ -145,6 +153,7 @@
           "customerName",
           "status",
           "createdAt",
+          "scheduledAt",
           "photoCount",
           "openFlags"
         ]
@@ -176,6 +185,14 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "scheduledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Planned visit time, if booked (optional)"
           },
           "submittedAt": {
             "type": [
@@ -223,6 +240,7 @@
           "customerName",
           "status",
           "createdAt",
+          "scheduledAt",
           "submittedAt",
           "template",
           "photos",

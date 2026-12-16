@@ -1,6 +1,7 @@
 /** The 7 pages of the approved flow. */
 export const paths = {
-  newVisit: "/", // 1
+  visits: "/", // 1 · Site visits list
+  newVisit: "/new", // 1b · New site visit form
   capture: (id: string) => `/surveys/${id}/capture`, // 2
   memo: (id: string) => `/surveys/${id}/memo`, // 3
   processing: (id: string) => `/surveys/${id}/processing`, // 4

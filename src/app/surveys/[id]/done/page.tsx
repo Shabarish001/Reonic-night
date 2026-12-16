@@ -29,7 +29,7 @@ export default function DonePage() {
   const open = survey.flags.filter((f) => !f.resolved);
 
   return (
-    <MobileShell title="Submitted" subtitle={survey.address} footer={footer}>
+    <MobileShell title="Submitted" subtitle={survey.address} back={paths.visits} footer={footer}>
       <div className="flex flex-col items-center pt-8 text-center">
         <CheckCircle2 className="size-16 text-high-600" />
         <h2 className="mt-4 text-[28px] font-semibold tracking-tight">Sent to planning</h2>

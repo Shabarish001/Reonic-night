@@ -26,7 +26,8 @@ Notes: a survey id is the backend home UUID. The backend generates the field lis
 
 | # | Page | Route | What it does |
 |---|------|-------|--------------|
-| 1 | New site visit | `/` | Address or customer name → Start |
+| 1 | Site visits | `/` | Today (next visit) and earlier visits (Plan-ready); “+ New home” |
+| 1b | New site visit | `/new` | Address (or “Use my location”), customer name (type or pick a preset) → Start |
 | 2 | Capture photos | `/surveys/:id/capture` | Add photo (camera or library); tag top-left (Roof, Meter cabinet, Heating, Space, Other), × to remove; “still missing” hint; Back / Next |
 | 3 | Voice memo | `/surveys/:id/memo` | Record up to 30 s with live transcript (Web Speech API where available), play, re-record, or type notes → Generate survey |
 | 4 | Processing | `/surveys/:id/processing` | Progress per section, shows the photo or memo snippet being read right now |
@@ -34,7 +35,7 @@ Notes: a survey id is the backend home UUID. The backend generates the field lis
 | 6 | Resolve flag | sheet on page 5 | What is missing and why; add a photo or say it (re-runs only that section), or mark Not available with a reason |
 | 7 | Submitted | `/surveys/:id/done` | Confirmation, summary (fields completed, checked, not available) → New site visit |
 
-Sample homes for testing pages 5–7 directly: `/surveys/home-weber/review` (meter photo missing → “Main fuse not photographed”), `/surveys/home-lindqvist/review` (extra *Wallbox* section, see “Wildcard” below).
+Mock data: Weber family (today, not started; skip the meter photo to see “Main fuse not photographed”), Kaya household and Okafor & Lind (plan-ready). Reset with `?reset=1`.
 
 ## Tech stack
 
@@ -92,7 +93,7 @@ That's it: `src/app/providers.tsx` skips starting MSW, and `src/contract/api.ts`
 
 ### 3. Wildcard-ready: fields are config
 
-Every section and field on every screen is rendered from `survey.template` (see [`src/contract/templates.ts`](src/contract/templates.ts)). A new kind of home with different fields only needs a new template returned in the survey: `core-v2-wallbox` adds a *Wallbox* section and three fields with zero screen changes (open Kastanienallee 88). Field types: `text`, `number` (with `unit`), `enum` (with `options`), `boolean`.
+Every section and field on every screen is rendered from `survey.template` (see [`src/contract/templates.ts`](src/contract/templates.ts)). A new kind of home with different fields only needs a new template returned in the survey: `core-v2-wallbox` adds a *Wallbox* section and three fields with zero screen changes (create a survey with `templateId: "core-v2-wallbox"`). Field types: `text`, `number` (with `unit`), `enum` (with `options`), `boolean`.
 
 ## Project layout
 

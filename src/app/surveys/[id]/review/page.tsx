@@ -52,6 +52,7 @@ export default function ReviewPage() {
     <MobileShell
       title={survey.address}
       subtitle={`${survey.customerName} · Draft survey`}
+      back={paths.visits}
       footer={
         <Button
           size="lg"

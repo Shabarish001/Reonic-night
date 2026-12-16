@@ -3,7 +3,7 @@
 import { Sparkles, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { StepBar } from "@/components/capture/photo-picker";
 import { VoiceRecorder } from "@/components/capture/recorder";
 import { ErrorBlock, LoadingBlock, MobileShell } from "@/components/shell";
@@ -28,6 +28,7 @@ export default function MemoPage() {
   const setAudio = useCapture((s) => s.setAudio);
   const setNotes = useCapture((s) => s.setNotes);
   const [starting, setStarting] = useState(false);
+  const base = useRef(""); // notes typed before this recording started
 
   async function generate() {
     setStarting(true);
@@ -37,7 +38,7 @@ export default function MemoPage() {
           audio: draft.audio,
           durationSec: draft.durationSec,
           notes: draft.notes.trim() || undefined,
-          liveTranscript: draft.transcript || undefined,
+          liveTranscript: draft.transcript || undefined, // raw speech-to-text; notes holds the edited version
         });
       }
       await api.generate(id);
@@ -82,15 +83,21 @@ export default function MemoPage() {
           transcript={draft?.transcript ?? ""}
           onDone={(blob, secs, text) => setAudio(id, blob, secs, text)}
           onClear={() => setAudio(id, null, null)}
+          onStart={() => {
+            base.current = (useCapture.getState().drafts[id]?.notes ?? "").trim();
+          }}
+          onLiveText={(text) => setNotes(id, [base.current, text].filter(Boolean).join(" "))}
         />
-        <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-ink-300">
-          <span className="h-px flex-1 bg-ink-100" /> or type notes <span className="h-px flex-1 bg-ink-100" />
+        <div>
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500">Transcript and notes</p>
+          <Textarea
+            placeholder="Speak and it appears here, or type: occupants, yearly kWh, anything the photos can’t show…"
+            value={draft?.notes ?? ""}
+            onChange={(e) => setNotes(id, e.target.value)}
+            className="min-h-32"
+          />
+          <p className="mt-1 text-[11px] text-ink-500">You can edit the transcript before generating.</p>
         </div>
-        <Textarea
-          placeholder="Occupants, yearly kWh, anything the photos can’t show…"
-          value={draft?.notes ?? ""}
-          onChange={(e) => setNotes(id, e.target.value)}
-        />
       </Card>
       <div className="mt-4 flex flex-col items-center gap-2 text-xs text-ink-500">
         <span>
