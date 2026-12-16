@@ -18,6 +18,10 @@ import { useCapture } from "@/stores/capture";
 const SAMPLE_NOTES =
   "Family of four, no solar yet. Main fuse 63 A. Gas boiler from 2009, radiators. Battery in the utility room, heat pump on the side path. About 4,200 kWh a year.";
 
+const MOCKING = process.env.NEXT_PUBLIC_API_MOCKING !== "disabled";
+const DEMO_TRANSCRIPT =
+  "Family of four. Main fuse is 63 amps. Gas boiler from 2009 with radiators. They use about 4,200 kWh a year and want a battery in the utility room.";
+
 /** Page 3 · Voice memo */
 export default function MemoPage() {
   const { id } = useParams<{ id: string }>();
@@ -28,6 +32,7 @@ export default function MemoPage() {
   const setAudio = useCapture((s) => s.setAudio);
   const setNotes = useCapture((s) => s.setNotes);
   const [starting, setStarting] = useState(false);
+  const [fallback, setFallback] = useState(false);
   const base = useRef(""); // notes typed before this recording started
 
   async function generate() {
@@ -81,7 +86,14 @@ export default function MemoPage() {
           audioUrl={draft?.audioUrl ?? null}
           durationSec={draft?.durationSec ?? null}
           transcript={draft?.transcript ?? ""}
-          onDone={(blob, secs, text) => setAudio(id, blob, secs, text)}
+          onDone={(blob, secs, text, liveFailed) => {
+            setAudio(id, blob, secs, text);
+            // Demo only: with mock data on, stand in for the backend's after-upload transcription
+            if (liveFailed && MOCKING) {
+              setNotes(id, [base.current, DEMO_TRANSCRIPT].filter(Boolean).join(" "));
+              setFallback(true);
+            } else setFallback(false);
+          }}
           onClear={() => setAudio(id, null, null)}
           onStart={() => {
             base.current = (useCapture.getState().drafts[id]?.notes ?? "").trim();
@@ -96,7 +108,11 @@ export default function MemoPage() {
             onChange={(e) => setNotes(id, e.target.value)}
             className="min-h-32"
           />
-          <p className="mt-1 text-[11px] text-ink-500">You can edit the transcript before generating.</p>
+          <p className="mt-1 text-[11px] text-ink-500">
+            {fallback
+              ? "Demo: live transcript wasn’t available in this browser, so a sample transcript was filled in. The backend will transcribe the audio."
+              : "You can edit the transcript before generating."}
+          </p>
         </div>
       </Card>
       <div className="mt-4 flex flex-col items-center gap-2 text-xs text-ink-500">
