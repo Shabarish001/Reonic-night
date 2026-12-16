@@ -1,4 +1,4 @@
-﻿import { AlertTriangle, CheckCircle2, CircleDot, Pencil, Ban } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleDot, Pencil, Ban } from "lucide-react";
 import type { Confidence, FieldStatus } from "@/contract/schemas";
 import { Badge } from "./ui/badge";
 

@@ -1,4 +1,4 @@
-﻿"""Supabase adapters against a mocked HTTP transport, plus an opt-in live connectivity test."""
+"""Supabase adapters against a mocked HTTP transport, plus an opt-in live connectivity test."""
 import os
 from uuid import uuid4
 

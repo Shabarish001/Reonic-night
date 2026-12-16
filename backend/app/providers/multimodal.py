@@ -1,4 +1,4 @@
-﻿"""Anthropic Claude adapter: vision + schema-constrained JSON output (`output_config.format`)."""
+"""Anthropic Claude adapter: vision + schema-constrained JSON output (`output_config.format`)."""
 import asyncio
 import base64
 import json

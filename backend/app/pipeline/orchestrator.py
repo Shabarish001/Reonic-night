@@ -1,4 +1,4 @@
-﻿"""Full pipeline: ingest -> parallel extraction -> context -> Claude reconciliation -> validation -> persistence.
+"""Full pipeline: ingest -> parallel extraction -> context -> Claude reconciliation -> validation -> persistence.
 
 Status is `completed` (no failures), `partial` (some inputs or stages failed, survey still saved) or
 `failed` (nothing usable). Observations are persisted before reconciliation so it can be repeated.

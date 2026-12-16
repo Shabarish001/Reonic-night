@@ -1,4 +1,4 @@
-﻿# Site Visit Copilot - Backend (Phase 1 foundation + Phase 2 extraction)
+# Site Visit Copilot - Backend (Phase 1 foundation + Phase 2 extraction)
 
 FastAPI service for the Reonic Site Visit Copilot. Phase 1 covers config, Supabase database and private storage, API contracts, home creation and asset ingestion. The pipeline runs ingestion, parallel extraction, context aggregation, Claude reconciliation, deterministic validation and Supabase persistence. See `FRONTEND_API.md` for the frontend contract.
 

@@ -1,4 +1,4 @@
-﻿"""Pydantic contracts shared by API, pipeline and persistence (SPEC sections 4-7)."""
+"""Pydantic contracts shared by API, pipeline and persistence (SPEC sections 4-7)."""
 from datetime import datetime
 from enum import Enum
 from typing import Any, Literal

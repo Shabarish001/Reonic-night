@@ -1,4 +1,4 @@
-﻿"""Extraction pipeline with mocked providers and synthetic images (no network)."""
+"""Extraction pipeline with mocked providers and synthetic images (no network)."""
 import asyncio
 import io
 from uuid import UUID, uuid4

@@ -1,4 +1,4 @@
-﻿"""Check the remote database for conflicts, then apply migrations/001_initial.sql.
+"""Check the remote database for conflicts, then apply migrations/001_initial.sql.
 
 Usage (from backend/, with psycopg installed via requirements-dev.txt):
     python scripts/apply_migration.py            # report only (dry run)

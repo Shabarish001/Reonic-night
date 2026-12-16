@@ -1,4 +1,4 @@
-﻿"""Per-asset extraction: photos (Claude vision) and typed/transcribed text. No reconciliation here."""
+"""Per-asset extraction: photos (Claude vision) and typed/transcribed text. No reconciliation here."""
 import asyncio
 import io
 import logging

@@ -1,4 +1,4 @@
-﻿"""Adapter for the frontend contract (src/contract/api.ts): /api/surveys/... and /api/template.
+"""Adapter for the frontend contract (src/contract/api.ts): /api/surveys/... and /api/template.
 
 A frontend "survey" is one of our homes. This module only translates shapes. The pipeline, repository and
 storage are the existing ones. Installer actions (field edits, flag resolutions, submission) live in

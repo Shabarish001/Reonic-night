@@ -1,4 +1,4 @@
-﻿import asyncio
+import asyncio
 import logging
 import secrets
 from uuid import UUID, uuid4

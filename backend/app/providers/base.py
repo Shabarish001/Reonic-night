@@ -1,4 +1,4 @@
-﻿"""Provider interfaces. Pipeline code depends only on these, never on a vendor."""
+"""Provider interfaces. Pipeline code depends only on these, never on a vendor."""
 from dataclasses import dataclass, field
 from typing import Protocol, TypeVar
 

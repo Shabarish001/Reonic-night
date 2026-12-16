@@ -1,4 +1,4 @@
-﻿"""Claude and Whisper adapters against mocked HTTP."""
+"""Claude and Whisper adapters against mocked HTTP."""
 import json
 
 import httpx

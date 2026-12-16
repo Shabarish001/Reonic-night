@@ -1,4 +1,4 @@
-﻿"""Persistence for homes, assets, runs and surveys via Supabase PostgREST."""
+"""Persistence for homes, assets, runs and surveys via Supabase PostgREST."""
 from typing import Any, Protocol
 from uuid import UUID
 

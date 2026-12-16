@@ -1,4 +1,4 @@
-﻿"""Thin async Supabase client over PostgREST and Storage REST (httpx). Service-role key stays server-side."""
+"""Thin async Supabase client over PostgREST and Storage REST (httpx). Service-role key stays server-side."""
 import logging
 
 import httpx

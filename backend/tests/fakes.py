@@ -1,4 +1,4 @@
-﻿"""Scripted provider fakes for pipeline tests (no network)."""
+"""Scripted provider fakes for pipeline tests (no network)."""
 import asyncio
 
 from app.models.contracts import ImageExtraction, RawObservation, ReconOutput, TextExtraction

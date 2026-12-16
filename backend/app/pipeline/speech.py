@@ -1,4 +1,4 @@
-﻿"""Audio memo path: Whisper transcription, then text extraction. Typed notes bypass transcription."""
+"""Audio memo path: Whisper transcription, then text extraction. Typed notes bypass transcription."""
 import time
 from uuid import UUID
 
