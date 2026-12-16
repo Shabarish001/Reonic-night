@@ -33,10 +33,16 @@ export function VoiceRecorder({
   transcript,
   onDone,
   onClear,
+  onStart,
+  onLiveText,
 }: {
   audioUrl: string | null;
   durationSec: number | null;
   transcript: string;
+  /** Called when recording starts */
+  onStart?: () => void;
+  /** Streams the live transcript (final + interim) while recording. When set, the built-in transcript box is hidden. */
+  onLiveText?: (text: string) => void;
   onDone: (blob: Blob, durationSec: number, transcript: string) => void;
   onClear: () => void;
 }) {
@@ -90,7 +96,9 @@ export function VoiceRecorder({
             if (r.isFinal) finalText.current += r[0].transcript + " ";
             else interim += r[0].transcript;
           }
-          setLive((finalText.current + interim).trim());
+          const text = (finalText.current + interim).trim();
+          setLive(text);
+          onLiveText?.(text);
         };
         sr.onerror = () => setNoSpeech(true);
         try {
@@ -102,6 +110,7 @@ export function VoiceRecorder({
       }
 
       rec.current = mr;
+      onStart?.();
       started.current = Date.now();
       mr.start();
       setRecording(true);
@@ -167,7 +176,17 @@ export function VoiceRecorder({
         </div>
       )}
 
-      {(recording || transcript) && (
+      {onLiveText && recording && (
+        <p className="flex items-center gap-1.5 text-xs text-ink-500">
+          <span className="size-1.5 rounded-full bg-low-600 svc-pulse" />
+          {noSpeech
+            ? "Live transcript isn’t supported in this browser. The copilot will transcribe after upload."
+            : live
+              ? "Transcribing into the notes below…"
+              : "Listening…"}
+        </p>
+      )}
+      {!onLiveText && (recording || transcript) && (
         <div className="rounded-xl bg-ink-50 p-3">
           <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-500">{recording ? "Live transcript" : "Transcript"}</p>
           <p className={cn("text-sm leading-5", shownTranscript ? "text-ink-900" : "text-ink-300")}>
