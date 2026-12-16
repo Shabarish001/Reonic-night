@@ -60,3 +60,6 @@ export const useUpdatePhoto = (id: string) =>
   );
 
 export const useDeletePhoto = (id: string) => useSurveyMutation(id, (photoId: string) => api.deletePhoto(id, photoId));
+
+/** Speech-to-text for a recording. Not cached: the result goes into the editable notes. */
+export const useTranscribe = (id: string) => useMutation({ mutationFn: (audio: Blob) => api.transcribe(id, audio) });

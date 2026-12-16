@@ -70,6 +70,13 @@ export const Memo = z
   })
   .openapi("Memo");
 
+export const Transcription = z
+  .object({
+    transcript: z.string().openapi({ description: "Speech-to-text of the uploaded recording" }),
+    language: z.string().nullable().openapi({ description: "Detected language, e.g. en or de" }),
+  })
+  .openapi("Transcription");
+
 /* ------------------------------------------------------------------ */
 /* Output: value + evidence + confidence for every field               */
 /* ------------------------------------------------------------------ */
@@ -272,6 +279,7 @@ export type SectionDefinition = z.infer<typeof SectionDefinition>;
 export type SurveyTemplate = z.infer<typeof SurveyTemplate>;
 export type Photo = z.infer<typeof Photo>;
 export type Memo = z.infer<typeof Memo>;
+export type Transcription = z.infer<typeof Transcription>;
 export type Box = z.infer<typeof Box>;
 export type Evidence = z.infer<typeof Evidence>;
 export type Confidence = z.infer<typeof Confidence>;

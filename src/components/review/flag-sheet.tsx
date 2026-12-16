@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
 import { api } from "@/contract/api";
 import type { Survey } from "@/contract/schemas";
-import { useResolveFlag } from "@/lib/queries";
+import { useResolveFlag, useTranscribe } from "@/lib/queries";
 
 type Mode = "choose" | "speak" | "not_available";
 
@@ -34,7 +34,8 @@ function Body({ survey, flagId, onClose }: { survey: Survey; flagId: string; onC
   const fileRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<Mode>(flag.action === "add_note" ? "speak" : "choose");
   const [note, setNote] = useState("");
-  const [clip, setClip] = useState<{ url: string; secs: number; text: string } | null>(null);
+  const [clip, setClip] = useState<{ url: string; secs: number } | null>(null);
+  const transcribe = useTranscribe(survey.id);
   const [reason, setReason] = useState("");
   const [uploading, setUploading] = useState(false);
   const busy = uploading || resolve.isPending;
@@ -50,7 +51,7 @@ function Body({ survey, flagId, onClose }: { survey: Survey; flagId: string; onC
     }
   }
 
-  const spoken = [clip?.text, note.trim()].filter(Boolean).join(" ");
+  const spoken = note.trim();
 
   return (
     <div className="space-y-4">
@@ -81,14 +82,26 @@ function Body({ survey, flagId, onClose }: { survey: Survey; flagId: string; onC
           <VoiceRecorder
             audioUrl={clip?.url ?? null}
             durationSec={clip?.secs ?? null}
-            transcript={clip?.text ?? ""}
-            onDone={(blob, secs, text) => setClip({ url: URL.createObjectURL(blob), secs, text: text || "(voice note)" })}
-            onClear={() => setClip(null)}
+            onDone={(blob, secs) => {
+              setClip({ url: URL.createObjectURL(blob), secs });
+              transcribe.mutate(blob, { onSuccess: (r) => setNote((n) => [n.trim(), r.transcript].filter(Boolean).join(" ")) });
+            }}
+            onClear={() => {
+              transcribe.reset();
+              setClip(null);
+            }}
           />
-          <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="…or type it" className="min-h-16" />
+          {transcribe.isPending ? (
+            <div className="flex min-h-16 items-center justify-center gap-2 rounded-xl bg-ink-50 text-sm text-ink-500">
+              <Loader2 className="size-4 animate-spin" /> Transcribing…
+            </div>
+          ) : (
+            <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Record and the transcript appears here, or type it" className="min-h-16" />
+          )}
+          {transcribe.isError && <p className="text-xs text-low-600">Couldn’t transcribe the recording. Type it instead.</p>}
           <Button
             className="w-full"
-            disabled={!spoken}
+            disabled={!spoken || transcribe.isPending}
             onClick={() => resolve.mutate({ flagId, body: { resolution: "added_evidence", note: spoken } }, { onSuccess: onClose })}
           >
             Add and re-run {label}

@@ -29,7 +29,7 @@ Notes: a survey id is the backend home UUID. The backend generates the field lis
 | 1 | Site visits | `/` | Today (next visit) and earlier visits (Plan-ready); “+ New home” |
 | 1b | New site visit | `/new` | Address (or “Use my location”), customer name (type or pick a preset) → Start |
 | 2 | Capture photos | `/surveys/:id/capture` | Add photo (camera or library); tag top-left (Roof, Meter cabinet, Heating, Space, Other), × to remove; “still missing” hint; Back / Next |
-| 3 | Voice memo | `/surveys/:id/memo` | Record up to 30 s with live transcript (Web Speech API where available), play, re-record, or type notes → Generate survey |
+| 3 | Voice memo | `/surveys/:id/memo` | Record up to 30 s, play, re-record. After recording the audio is sent to the back end for speech-to-text and the transcript fills an editable notes box → Generate survey |
 | 4 | Processing | `/surveys/:id/processing` | Progress per section, shows the photo or memo snippet being read right now |
 | 5 | Review survey | `/surveys/:id/review` | Flags on top (tap jumps to the field), fields by section with value + High/Medium/Low, tap for evidence, edit or confirm; Submit warns if flags are open |
 | 6 | Resolve flag | sheet on page 5 | What is missing and why; add a photo or say it (re-runs only that section), or mark Not available with a reason |
@@ -64,6 +64,7 @@ Mock data: Weber family (today, not started; skip the meter photo to see “Main
 | POST | `/api/surveys/:id/photos` | multipart `file`, `section?` → `Photo` |
 | PATCH | `/api/surveys/:id/photos/:photoId` | `{section}` re-tag a photo |
 | DELETE | `/api/surveys/:id/photos/:photoId` | remove a photo → `{ok: true}` |
+| POST | `/api/surveys/:id/transcribe` | multipart `audio` (webm on Chrome, mp4 on iPhone Safari) → `{transcript, language}`. Synchronous, a few seconds for 30 s. Does not save anything; the front end puts the text in the editable notes. Used on the memo page and in “Say it instead” on a flag |
 | POST | `/api/surveys/:id/memo` | multipart `audio?`, `durationSec?`, `notes?` → `Memo` |
 | POST | `/api/surveys/:id/generate` | Start AI job → `202 ProcessingStatus`; survey goes to `processing` |
 | GET | `/api/surveys/:id/status` | Polled every 700 ms until `stage: done`; then survey must be `review` with `fields` + `flags`. Includes `sections[]` (pending/running/done) and `current` (photo or memo being read) |
@@ -80,6 +81,15 @@ Rules the UI relies on:
 - Flags tied to a `fieldKey` open the field sheet; flags without one open the add-photo / add-note sheet.
 - Every flag carries a `reason` (why the planner needs it). `not_available` needs a `note` with the reason; it comes back as `resolutionNote`.
 - Submit always works; with open flags the UI asks first.
+
+#### Ask for the FastAPI back end: transcription
+
+The front end never calls a speech-to-text service itself (no keys in the browser). In the FastAPI contract this maps to:
+
+1. `POST /api/homes/{home_id}/assets` with the audio file (already in the contract), which returns an asset with `kind: "audio"`.
+2. **New:** `POST /api/assets/{asset_id}/transcript` → `200 {"asset_id": "...", "transcript": "...", "language": "en"}`. Run the same speech step the pipeline uses in `speech_extraction` (e.g. Whisper), and store the result so the pipeline can reuse it instead of transcribing twice. Errors use the standard `{"error": {"code", "message"}}`.
+
+The pipeline should treat the memo notes the installer saves (the edited transcript) as the source of truth over the raw transcript.
 
 ### 2. Switching from mocks to the real API
 

@@ -8,6 +8,7 @@ type CaptureState = {
   drafts: Record<string, Draft>;
   setAudio: (id: string, audio: Blob | null, durationSec: number | null, transcript?: string) => void;
   setNotes: (id: string, notes: string) => void;
+  setTranscript: (id: string, transcript: string) => void;
   get: (id: string) => Draft;
 };
 
@@ -24,5 +25,7 @@ export const useCapture = create<CaptureState>((set, get) => ({
       };
     }),
   setNotes: (id, notes) => set((s) => ({ drafts: { ...s.drafts, [id]: { ...(s.drafts[id] ?? empty), notes } } })),
+  setTranscript: (id, transcript) =>
+    set((s) => ({ drafts: { ...s.drafts, [id]: { ...(s.drafts[id] ?? empty), transcript } } })),
   get: (id) => get().drafts[id] ?? empty,
 }));

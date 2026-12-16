@@ -52,6 +52,16 @@ r.registerPath({
   responses: { 200: json(S.Photo, "Updated photo"), ...err },
 });
 r.registerPath({
+  method: "post",
+  path: "/api/surveys/{id}/transcribe",
+  summary: "Transcribe a recorded voice memo (speech-to-text on the back end). Returns the text; does not save the memo.",
+  request: {
+    params: id,
+    body: { content: { "multipart/form-data": { schema: z.object({ audio: z.string().openapi({ format: "binary" }) }) } } },
+  },
+  responses: { 200: json(S.Transcription, "Transcript"), ...err },
+});
+r.registerPath({
   method: "delete",
   path: "/api/surveys/{id}/photos/{photoId}",
   summary: "Remove a photo (capture step)",

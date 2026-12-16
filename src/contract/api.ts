@@ -11,6 +11,7 @@ import {
   CreateSurveyBody,
   FieldValue,
   Memo,
+  Transcription,
   Photo,
   ProcessingStatus,
   ResolveFlagBody,
@@ -31,6 +32,7 @@ export const routes = {
   photos: (id: string) => `/api/surveys/${id}/photos`,
   photo: (id: string, photoId: string) => `/api/surveys/${id}/photos/${photoId}`,
   memo: (id: string) => `/api/surveys/${id}/memo`,
+  transcribe: (id: string) => `/api/surveys/${id}/transcribe`,
   generate: (id: string) => `/api/surveys/${id}/generate`,
   status: (id: string) => `/api/surveys/${id}/status`,
   field: (id: string, key: string) => `/api/surveys/${id}/fields/${key}`,
@@ -96,8 +98,18 @@ export const api = {
     request(routes.photo(id, photoId), z.object({ ok: z.literal(true) }), { method: "DELETE" }),
 
   /**
-   * multipart/form-data: audio (optional webm/mp4 blob), durationSec, notes (typed),
-   * liveTranscript (browser speech-to-text, a hint: the back end may re-transcribe)
+   * Speech-to-text for a recording, done on the back end. multipart/form-data: audio (webm or mp4).
+   * Synchronous: a 30 s memo should come back in a few seconds.
+   */
+  transcribe: (id: string, audio: Blob) => {
+    const fd = new FormData();
+    fd.append("audio", audio, audio.type.includes("mp4") ? "memo.mp4" : "memo.webm");
+    return request(routes.transcribe(id), Transcription, { method: "POST", body: fd });
+  },
+
+  /**
+   * multipart/form-data: audio (optional webm/mp4 blob), durationSec, notes (the transcript as edited
+   * by the installer, plus anything typed), liveTranscript (the unedited transcript from /transcribe)
    */
   saveMemo: (
     id: string,

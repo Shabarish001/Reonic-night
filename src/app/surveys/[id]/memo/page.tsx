@@ -1,9 +1,9 @@
 "use client";
 
-import { Sparkles, Wand2 } from "lucide-react";
+import { Loader2, RotateCcw, Sparkles, Wand2 } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { StepBar } from "@/components/capture/photo-picker";
 import { VoiceRecorder } from "@/components/capture/recorder";
 import { ErrorBlock, LoadingBlock, MobileShell } from "@/components/shell";
@@ -11,16 +11,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
 import { api } from "@/contract/api";
-import { useSaveMemo, useSurvey } from "@/lib/queries";
+import { useSaveMemo, useSurvey, useTranscribe } from "@/lib/queries";
 import { paths } from "@/lib/routes";
 import { useCapture } from "@/stores/capture";
 
 const SAMPLE_NOTES =
   "Family of four, no solar yet. Main fuse 63 A. Gas boiler from 2009, radiators. Battery in the utility room, heat pump on the side path. About 4,200 kWh a year.";
-
-const MOCKING = process.env.NEXT_PUBLIC_API_MOCKING !== "disabled";
-const DEMO_TRANSCRIPT =
-  "Family of four. Main fuse is 63 amps. Gas boiler from 2009 with radiators. They use about 4,200 kWh a year and want a battery in the utility room.";
 
 /** Page 3 · Voice memo */
 export default function MemoPage() {
@@ -32,8 +28,23 @@ export default function MemoPage() {
   const setAudio = useCapture((s) => s.setAudio);
   const setNotes = useCapture((s) => s.setNotes);
   const [starting, setStarting] = useState(false);
-  const [fallback, setFallback] = useState(false);
-  const base = useRef(""); // notes typed before this recording started
+  const setTranscript = useCapture((s) => s.setTranscript);
+  const transcribe = useTranscribe(id);
+
+  /** Send the recording to the back end for speech-to-text, then put the text in the notes. */
+  async function runTranscription(audio: Blob) {
+    try {
+      const { transcript } = await transcribe.mutateAsync(audio);
+      const d = useCapture.getState().drafts[id];
+      const prevAuto = d?.transcript ?? "";
+      // Replace the previous recording's transcript if it's still there, keep anything typed
+      const typed = (d?.notes ?? "").replace(prevAuto, "").trim();
+      setTranscript(id, transcript);
+      setNotes(id, [transcript, typed].filter(Boolean).join("\n\n"));
+    } catch {
+      /* error shown below with a retry */
+    }
+  }
 
   async function generate() {
     setStarting(true);
@@ -43,7 +54,7 @@ export default function MemoPage() {
           audio: draft.audio,
           durationSec: draft.durationSec,
           notes: draft.notes.trim() || undefined,
-          liveTranscript: draft.transcript || undefined, // raw speech-to-text; notes holds the edited version
+          liveTranscript: draft.transcript || undefined, // unedited back-end transcript; notes holds the edited version
         });
       }
       await api.generate(id);
@@ -70,7 +81,7 @@ export default function MemoPage() {
             <Link href={paths.capture(id)} className="px-1 text-[15px] font-medium text-ink-900">
               Back
             </Link>
-            <Button size="lg" variant="brand" className="rounded-full px-6" disabled={starting} onClick={generate}>
+            <Button size="lg" variant="brand" className="rounded-full px-6" disabled={starting || transcribe.isPending} onClick={generate}>
               <Sparkles /> {starting ? "Starting…" : "Generate survey"}
             </Button>
           </div>
@@ -85,34 +96,45 @@ export default function MemoPage() {
         <VoiceRecorder
           audioUrl={draft?.audioUrl ?? null}
           durationSec={draft?.durationSec ?? null}
-          transcript={draft?.transcript ?? ""}
-          onDone={(blob, secs, text, liveFailed) => {
-            setAudio(id, blob, secs, text);
-            // Demo only: with mock data on, stand in for the backend's after-upload transcription
-            if (liveFailed && MOCKING) {
-              setNotes(id, [base.current, DEMO_TRANSCRIPT].filter(Boolean).join(" "));
-              setFallback(true);
-            } else setFallback(false);
+          onDone={(blob, secs) => {
+            setAudio(id, blob, secs, draft?.transcript ?? "");
+            runTranscription(blob);
           }}
-          onClear={() => setAudio(id, null, null)}
-          onStart={() => {
-            base.current = (useCapture.getState().drafts[id]?.notes ?? "").trim();
+          onClear={() => {
+            transcribe.reset();
+            setAudio(id, null, null, draft?.transcript ?? "");
           }}
-          onLiveText={(text) => setNotes(id, [base.current, text].filter(Boolean).join(" "))}
         />
         <div>
           <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-500">Transcript and notes</p>
-          <Textarea
-            placeholder="Speak and it appears here, or type: occupants, yearly kWh, anything the photos can’t show…"
-            value={draft?.notes ?? ""}
-            onChange={(e) => setNotes(id, e.target.value)}
-            className="min-h-32"
-          />
-          <p className="mt-1 text-[11px] text-ink-500">
-            {fallback
-              ? "Demo: live transcript wasn’t available in this browser, so a sample transcript was filled in. The backend will transcribe the audio."
-              : "You can edit the transcript before generating."}
-          </p>
+          {transcribe.isPending ? (
+            <div className="flex min-h-32 items-center justify-center gap-2 rounded-xl border border-ink-200 bg-ink-50 text-sm text-ink-500">
+              <Loader2 className="size-4 animate-spin" /> Transcribing your recording…
+            </div>
+          ) : (
+            <Textarea
+              placeholder="Record and the transcript appears here, or type: occupants, yearly kWh, anything the photos can’t show…"
+              value={draft?.notes ?? ""}
+              onChange={(e) => setNotes(id, e.target.value)}
+              className="min-h-32"
+            />
+          )}
+          {transcribe.isError ? (
+            <p className="mt-1.5 flex items-center gap-2 text-xs text-low-600">
+              Couldn’t transcribe the recording. Type your notes, or
+              <button
+                type="button"
+                onClick={() => draft?.audio && runTranscription(draft.audio)}
+                className="flex items-center gap-1 font-semibold underline"
+              >
+                <RotateCcw className="size-3" /> try again
+              </button>
+            </p>
+          ) : (
+            <p className="mt-1 text-[11px] text-ink-500">
+              {draft?.transcript ? "Transcribed from your recording. You can edit it before generating." : "After you stop recording, the audio is transcribed here."}
+            </p>
+          )}
         </div>
       </Card>
       <div className="mt-4 flex flex-col items-center gap-2 text-xs text-ink-500">

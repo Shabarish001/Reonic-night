@@ -196,6 +196,17 @@ export const handlers = [
     return HttpResponse.json({ ok: true });
   }),
 
+  http.post("/api/surveys/:id/transcribe", async ({ params, request }) => {
+    const s = findSurvey(params.id as string);
+    if (!s) return notFound();
+    const fd = await request.formData();
+    if (!(fd.get("audio") instanceof Blob)) {
+      return HttpResponse.json({ error: { code: "NO_AUDIO", message: "Attach the recording as `audio`." } }, { status: 400 });
+    }
+    await new Promise((r) => setTimeout(r, 1800)); // pretend speech-to-text takes a moment
+    return HttpResponse.json({ transcript: profileFor(s.id).transcript, language: "en" });
+  }),
+
   http.post("/api/surveys/:id/memo", async ({ params, request }) => {
     const s = findSurvey(params.id as string);
     if (!s) return notFound();
