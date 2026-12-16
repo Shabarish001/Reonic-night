@@ -1,0 +1,7 @@
+{
+  "version": "0.0.0-placeholder",
+  "status": "placeholder",
+  "description": "Placeholder. Fields will be derived from the supplied installer survey once the dataset is inspected. Each field: key (category.name), category, type (string|number|integer|boolean|enum|list), unit, required, applicable_when, allowed_values, description.",
+  "categories": ["roof", "electrical", "heating", "installation_space", "household"],
+  "fields": []
+}

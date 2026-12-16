@@ -10,6 +10,18 @@ npm run dev          # http://localhost:3000
 # add ?reset=1 to any URL to reset the demo data
 ```
 
+## Running with the real backend
+
+The browser calls this app's own `/api/*` routes. `src/app/api/[...path]/route.ts` is a server-side proxy that adds the backend `X-API-Key`, so the key never reaches the browser. The FastAPI backend (`backend/`) implements the contract below under `/api/surveys/...` and `/api/template`.
+
+1. Backend (see `backend/README.md` for first-time setup and the `.env` values). From `backend/`:
+   `.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000`
+2. Frontend, from the repo root: copy `.env.example` to `.env.local`, then `npm install` and `npm run dev` (http://localhost:3000).
+
+`.env.local` needs `NEXT_PUBLIC_API_MOCKING=disabled` and `BACKEND_URL=http://127.0.0.1:8000`. The proxy reads the API key from `BACKEND_API_KEY`, or from `API_KEY` in the repo-root `.env`. Leave `NEXT_PUBLIC_API_MOCKING` unset to go back to the in-browser mock.
+
+Notes: a survey id is the backend home UUID. The backend generates the field list from what it observes (provisional until an installer schema is configured), so the template in each `Survey` carries those fields. Photos must be JPEG, PNG or WebP (the SVG "Fill samples" button only works with the mock). Confidence is the backend's evidence-based high/medium/low, and `score` is a coarse band, not a probability.
+
 ## Pages (the approved flow)
 
 | # | Page | Route | What it does |
