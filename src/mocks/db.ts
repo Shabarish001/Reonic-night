@@ -7,7 +7,7 @@ import { coreTemplate } from "@/contract/templates";
 import { runCopilot } from "./copilot";
 import { profileFor } from "./profiles";
 
-const KEY = "svc-mock-db-v3"; // bump when the seed changes
+const KEY = "svc-mock-db-v4"; // bump when the seed changes
 
 type Job = { startedAt: number };
 type DB = { surveys: Survey[]; jobs: Record<string, Job> };
@@ -56,9 +56,9 @@ function seed(): DB {
   const today = new Date();
   today.setHours(14, 0, 0, 0);
   const weber: Survey = {
-    id: "home-weber",
-    address: "Lindenstraße 14, Berlin",
-    customerName: "Weber family",
+    id: "home-01-mueller",
+    address: "Musterstraße 12, 14467 Potsdam, Germany",
+    customerName: "Thomas Müller",
     status: "capturing",
     createdAt: iso(60),
     scheduledAt: today.toISOString(),
@@ -73,9 +73,9 @@ function seed(): DB {
   // Earlier this week: plan-ready
   const kaya = settle(
     make(
-      "home-kaya",
-      "Am Weinberg 3, Potsdam",
-      "Kaya household",
+      "home-03-schneider",
+      "Musterallee 8, 10405 Berlin, Germany",
+      "Anna Schneider",
       coreTemplate,
       [["roof", "roof.svg"], ["electrical", "meter.svg"], ["heating", "heating.svg"], ["spaces", "basement.svg"]],
       "submitted",
@@ -84,9 +84,9 @@ function seed(): DB {
   );
   const okafor = settle(
     make(
-      "home-okafor",
-      "Seestraße 88, Berlin",
-      "Okafor & Lind",
+      "home-02-weber",
+      "Beispielweg 24, 14532 Kleinmachnow, Germany",
+      "Klaus Weber",
       coreTemplate,
       [["roof", "roof.svg"], ["electrical", "meter-b.svg"], ["heating", "heating.svg"], ["spaces", "basement.svg"]],
       "submitted",
@@ -99,9 +99,9 @@ function seed(): DB {
   schmidtTime.setHours(11, 0, 0, 0);
   const schmidt: Survey = {
     ...make(
-      "home-schmidt",
-      "Birkenweg 7, Berlin",
-      "Schmidt family",
+      "home-04-fischer",
+      "Teststraße 17, 14612 Falkensee, Germany",
+      "Michael Fischer",
       coreTemplate,
       [["roof", "roof.svg"], ["electrical", "meter.svg"], ["heating", "heating.svg"], ["spaces", "basement.svg"]],
       "review",

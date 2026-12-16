@@ -13,7 +13,13 @@ import { coreTemplate } from "@/contract/templates";
 import { qk } from "@/lib/queries";
 import { paths } from "@/lib/routes";
 
-const PRESET_NAMES = ["Weber family", "Mr Okafor", "Ms Lindqvist", "Nguyen family"];
+/** Test homes for the demo: picking one fills name and address */
+const PRESETS = [
+  { name: "Thomas Müller", address: "Musterstraße 12, 14467 Potsdam, Germany" },
+  { name: "Klaus Weber", address: "Beispielweg 24, 14532 Kleinmachnow, Germany" },
+  { name: "Anna Schneider", address: "Musterallee 8, 10405 Berlin, Germany" },
+  { name: "Michael Fischer", address: "Teststraße 17, 14612 Falkensee, Germany" },
+];
 
 /** Coordinates → address via OpenStreetMap (demo only; the backend just receives a string). */
 async function reverseGeocode(lat: number, lon: number): Promise<string> {
@@ -113,11 +119,19 @@ export default function NewVisitPage() {
               <Input id="name" className="pl-9" placeholder="Type or pick below" value={customerName} onChange={(e) => setCustomerName(e.target.value)} />
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {PRESET_NAMES.map((n) => (
+              {PRESETS.map(({ name: n, address: a }) => (
                 <button
                   key={n}
                   type="button"
-                  onClick={() => setCustomerName(customerName === n ? "" : n)}
+                  onClick={() => {
+                    if (customerName === n) {
+                      setCustomerName("");
+                      if (address === a) setAddress("");
+                    } else {
+                      setCustomerName(n);
+                      if (!address.trim() || PRESETS.some((x) => x.address === address)) setAddress(a);
+                    }
+                  }}
                   className={
                     customerName === n
                       ? "rounded-full border border-ink-950 bg-ink-950 px-3 py-1 text-xs font-medium text-white"
