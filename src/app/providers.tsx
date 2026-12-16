@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
@@ -37,8 +37,9 @@ export function Providers({ children }: { children: ReactNode }) {
 
   if (!ready) {
     return (
-      <div className="flex min-h-dvh items-center justify-center text-sm text-ink-500">Starting…</div>
+      <div className="flex min-h-dvh items-center justify-center text-sm text-ink-500">Startingâ€¦</div>
     );
   }
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
+
