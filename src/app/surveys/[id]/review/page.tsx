@@ -40,6 +40,13 @@ export default function ReviewPage() {
   const open = survey.flags.filter((f) => !f.resolved);
   const needsYou = survey.fields.filter((f) => f.confidence === "low" && f.status === "ai").length;
   const filled = survey.fields.filter((f) => f.value !== null).length;
+  // fields that still need the installer, in screen order: open flag on it, or untouched low/empty
+  const flagged = new Set(open.flatMap((f) => (f.fieldKey ? [f.fieldKey] : [])));
+  const unresolved = survey.template.fields
+    .map((d) => survey.fields.find((f) => f.key === d.key))
+    .filter((f): f is NonNullable<typeof f> => !!f)
+    .filter((f) => flagged.has(f.key) || (f.status === "ai" && (f.confidence === "low" || f.value === null)))
+    .map((f) => f.key);
 
   return (
     <MobileShell
@@ -124,11 +131,21 @@ export default function ReviewPage() {
         );
       })}
 
-      <FieldSheet survey={survey} fieldKey={openField} onClose={() => showField(null)} />
+      <FieldSheet
+        survey={survey}
+        fieldKey={openField}
+        onClose={() => showField(null)}
+        unresolved={unresolved}
+        onOpen={(key) => {
+          document.getElementById(`field-${key}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+          showField(key);
+        }}
+      />
       <FlagSheet survey={survey} flagId={openFlag} onClose={() => showFlag(null)} />
       <Sheet
         open={confirmSubmit}
         onClose={() => setConfirmSubmit(false)}
+        initialSnap="auto"
         title={`${open.length} ${open.length === 1 ? "flag is" : "flags are"} still open`}
       >
         <p className="text-sm text-ink-700">The planner may have to call you back about these:</p>

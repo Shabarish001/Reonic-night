@@ -58,6 +58,7 @@ export function FieldEditor({
         <Input
           type="number"
           inputMode="decimal"
+          className="pr-12 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
           value={value === null ? "" : String(value)}
           onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
         />

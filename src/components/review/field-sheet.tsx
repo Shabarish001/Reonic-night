@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Check } from "lucide-react";
+import { Ban, Check, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { ConfidenceBadge, StatusBadge } from "@/components/confidence";
 import { EvidenceList } from "@/components/evidence";
@@ -10,17 +10,52 @@ import type { FieldPrimitive, Survey } from "@/contract/schemas";
 import { useUpdateField } from "@/lib/queries";
 import { FieldEditor } from "./field-editor";
 
-export function FieldSheet({ survey, fieldKey, onClose }: { survey: Survey; fieldKey: string | null; onClose: () => void }) {
+/** Field detail as a bottom sheet. "Next unresolved" steps through flagged fields without closing. */
+export function FieldSheet({
+  survey,
+  fieldKey,
+  onClose,
+  unresolved,
+  onOpen,
+}: {
+  survey: Survey;
+  fieldKey: string | null;
+  onClose: () => void;
+  /** Field keys that still need the installer, in screen order */
+  unresolved: string[];
+  onOpen: (key: string) => void;
+}) {
   const field = survey.fields.find((f) => f.key === fieldKey);
   const def = survey.template.fields.find((d) => d.key === fieldKey);
   return (
     <Sheet open={!!field && !!def} onClose={onClose} title={def?.label ?? ""}>
-      {field && def && <Body key={field.key + field.status + String(field.value)} survey={survey} fieldKey={field.key} onClose={onClose} />}
+      {field && def && (
+        <Body
+          key={field.key + field.status + String(field.value)}
+          survey={survey}
+          fieldKey={field.key}
+          onClose={onClose}
+          unresolved={unresolved}
+          onOpen={onOpen}
+        />
+      )}
     </Sheet>
   );
 }
 
-function Body({ survey, fieldKey, onClose }: { survey: Survey; fieldKey: string; onClose: () => void }) {
+function Body({
+  survey,
+  fieldKey,
+  onClose,
+  unresolved,
+  onOpen,
+}: {
+  survey: Survey;
+  fieldKey: string;
+  onClose: () => void;
+  unresolved: string[];
+  onOpen: (key: string) => void;
+}) {
   const field = survey.fields.find((f) => f.key === fieldKey)!;
   const def = survey.template.fields.find((d) => d.key === fieldKey)!;
   const [value, setValue] = useState<FieldPrimitive>(field.value);
@@ -29,8 +64,14 @@ function Body({ survey, fieldKey, onClose }: { survey: Survey; fieldKey: string;
   const flag = survey.flags.find((f) => f.fieldKey === fieldKey && !f.resolved);
   const locked = survey.status === "submitted";
 
+  // next field that still needs the installer, after this one (wraps around)
+  const others = unresolved.filter((k) => k !== fieldKey);
+  const pos = unresolved.indexOf(fieldKey);
+  const next = others.length ? (unresolved.slice(pos + 1).find((k) => k !== fieldKey) ?? others[0]) : null;
+  const goNext = () => (next ? onOpen(next) : onClose());
+
   const save = (status: "confirmed" | "edited" | "not_available", v: FieldPrimitive = value) =>
-    update.mutate({ key: fieldKey, body: { value: v, status } }, { onSuccess: onClose });
+    update.mutate({ key: fieldKey, body: { value: v, status } }, { onSuccess: goNext });
 
   return (
     <div className="space-y-5">
@@ -52,7 +93,8 @@ function Body({ survey, fieldKey, onClose }: { survey: Survey; fieldKey: string;
       </section>
 
       {!locked && (
-        <div className="sticky bottom-0 -mx-5 flex gap-2 border-t border-ink-100 bg-white px-5 pt-3">
+        <div className="sticky bottom-0 -mx-5 -mb-4 space-y-2 border-t border-ink-100 bg-white px-5 pb-4 pt-3">
+          <div className="flex gap-2">
           <Button variant="outline" onClick={() => save("not_available", null)} disabled={update.isPending}>
             <Ban /> N/A
           </Button>
@@ -65,6 +107,15 @@ function Body({ survey, fieldKey, onClose }: { survey: Survey; fieldKey: string;
               <Check /> {field.status === "confirmed" ? "Confirmed" : "Confirm value"}
             </Button>
           )}
+          </div>
+          <div className="flex items-center justify-between text-xs text-ink-500">
+            <span>{others.length ? `${others.length} more to check` : "Nothing else to check"}</span>
+            {next && (
+              <button onClick={goNext} className="flex items-center gap-0.5 font-semibold text-ink-900 hover:underline">
+                Next unresolved <ChevronRight className="size-3.5" />
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>
