@@ -46,33 +46,61 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-/* Processing timeline (ms since start) */
-const STAGES: [number, ProcessingStatus["stage"], string][] = [
-  [0, "queued", "Queued"],
-  [700, "reading_photos", "Reading photos"],
-  [2600, "transcribing", "Transcribing voice memo"],
-  [3800, "extracting", "Extracting survey fields"],
-  [5200, "cross_checking", "Cross-checking photos against memo"],
-  [6600, "done", "Draft survey ready"],
-];
+/* Processing timeline: each section takes SECTION_MS, then a cross-check pass. */
+const SECTION_MS = 1300;
+const CROSS_MS = 1200;
 
 function statusFor(survey: Survey): ProcessingStatus {
+  const keys = survey.template.sections.map((s) => s.key);
   const job = getDb().jobs[survey.id];
   if (!job) {
-    return survey.status === "capturing"
-      ? { stage: "queued", progress: 0, message: "Not started" }
-      : { stage: "done", progress: 1, message: "Draft survey ready" };
+    const done = survey.status !== "capturing";
+    return {
+      stage: done ? "done" : "queued",
+      progress: done ? 1 : 0,
+      message: done ? "Draft survey ready" : "Not started",
+      sections: keys.map((section) => ({ section, state: done ? "done" : "pending" })),
+      current: null,
+    };
   }
   const t = Date.now() - job.startedAt;
-  let current = STAGES[0];
-  for (const s of STAGES) if (t >= s[0]) current = s;
-  const total = STAGES[STAGES.length - 1][0];
-  if (current[1] === "done" && survey.status === "processing") {
-    putSurvey({ ...survey, status: "review", ...runCopilot(survey) });
-    delete getDb().jobs[survey.id];
-    save();
+  const total = keys.length * SECTION_MS + CROSS_MS;
+  const idx = Math.floor(t / SECTION_MS);
+  const sections = keys.map((section, i) => ({
+    section,
+    state: (i < idx ? "done" : i === idx ? "running" : "pending") as "done" | "running" | "pending",
+  }));
+
+  if (t >= total) {
+    if (survey.status === "processing") {
+      putSurvey({ ...survey, status: "review", ...runCopilot(survey) });
+      delete getDb().jobs[survey.id];
+      save();
+    }
+    return { stage: "done", progress: 1, message: "Draft survey ready", sections, current: null };
   }
-  return { stage: current[1], progress: Math.min(1, t / total), message: current[2] };
+  if (idx >= keys.length) {
+    return { stage: "cross_checking", progress: t / total, message: "Cross-checking photos against the memo", sections, current: null };
+  }
+  const key = keys[idx];
+  const label = survey.template.sections[idx].label;
+  const photos = survey.photos.filter((p) => p.section === key);
+  const within = (t % SECTION_MS) / SECTION_MS;
+  // first half of a section: its photos; second half: the memo
+  if (photos.length && (within < 0.6 || !survey.memo)) {
+    const photo = photos[Math.min(photos.length - 1, Math.floor((within / 0.6) * photos.length))];
+    return { stage: "reading_photos", progress: t / total, message: `${label}: reading photo`, sections, current: { kind: "photo", photoId: photo.id } };
+  }
+  const quote = Object.entries(profileFor(survey.id).readings).find(
+    ([k, r]) => r.memo && survey.template.fields.find((d) => d.key === k)?.section === key,
+  )?.[1].memo ?? null;
+  return {
+    stage: survey.memo ? "transcribing" : "extracting",
+    progress: t / total,
+    message: survey.memo ? `${label}: listening to the memo` : `${label}: extracting fields`,
+    sections,
+    current: survey.memo ? { kind: "memo", quote } : null,
+  };
 }
 
 function same(a: FieldPrimitive, b: FieldPrimitive): AccuracyRow["result"] {
@@ -173,12 +201,13 @@ export const handlers = [
     const audio = fd.get("audio");
     const notes = (fd.get("notes") as string | null) || null;
     const durationSec = fd.get("durationSec") ? Number(fd.get("durationSec")) : null;
+    const live = (fd.get("liveTranscript") as string | null) || null;
     const memo = {
       id: `memo-${uid()}`,
       audioUrl: audio instanceof Blob ? await blobToDataUrl(audio) : null,
       durationSec,
       notes,
-      transcript: audio instanceof Blob ? profileFor(s.id).transcript : notes,
+      transcript: live ?? (audio instanceof Blob ? profileFor(s.id).transcript : notes),
     };
     putSurvey({ ...s, memo });
     return HttpResponse.json(memo, { status: 201 });
@@ -252,7 +281,9 @@ export const handlers = [
     } else {
       next = {
         ...s,
-        flags: s.flags.map((f) => (f.id === flagId ? { ...f, resolved: true, resolution: body.data.resolution } : f)),
+        flags: s.flags.map((f) =>
+          f.id === flagId ? { ...f, resolved: true, resolution: body.data.resolution, resolutionNote: body.data.note ?? null } : f,
+        ),
         fields: s.fields.map((f) => {
           const hit = flag.fieldKey ? f.key === flag.fieldKey : s.template.fields.find((d) => d.key === f.key)?.section === flag.section && f.value === null;
           if (!hit) return f;

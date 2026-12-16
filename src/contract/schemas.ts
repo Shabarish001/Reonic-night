@@ -34,6 +34,7 @@ export const SectionDefinition = z
     key: z.string().openapi({ example: "roof" }),
     label: z.string().openapi({ example: "Roof" }),
     photoHint: z.string().optional().openapi({ example: "Whole roof face from the street" }),
+    photoLabel: z.string().optional().openapi({ description: "Tag shown on photos, e.g. 'Meter cabinet' for the electrical section" }),
   })
   .openapi("SectionDefinition");
 
@@ -126,9 +127,11 @@ export const Flag = z
     section: z.string(),
     fieldKey: z.string().nullable(),
     message: z.string().openapi({ example: "Main fuse not photographed" }),
+    reason: z.string().openapi({ example: "The planner needs the fuse rating to size the inverter and battery" }),
     action: z.enum(["add_photo", "add_note", "confirm"]),
     resolved: z.boolean(),
     resolution: z.enum(["added_evidence", "not_available", "confirmed"]).nullable(),
+    resolutionNote: z.string().nullable().openapi({ description: "Why it is not available, if marked so" }),
   })
   .openapi("Flag");
 
@@ -173,11 +176,26 @@ export const ProcessingStage = z
   .enum(["queued", "reading_photos", "transcribing", "extracting", "cross_checking", "done", "failed"])
   .openapi("ProcessingStage");
 
+export const SectionProgress = z
+  .object({
+    section: z.string(),
+    state: z.enum(["pending", "running", "done"]),
+  })
+  .openapi("SectionProgress");
+
 export const ProcessingStatus = z
   .object({
     stage: ProcessingStage,
     progress: z.number().min(0).max(1),
     message: z.string().nullable(),
+    sections: z.array(SectionProgress).openapi({ description: "One entry per template section, in order" }),
+    current: z
+      .discriminatedUnion("kind", [
+        z.object({ kind: z.literal("photo"), photoId: z.string() }),
+        z.object({ kind: z.literal("memo"), quote: z.string().nullable() }),
+      ])
+      .nullable()
+      .openapi({ description: "What the copilot is reading right now" }),
   })
   .openapi("ProcessingStatus");
 
@@ -212,8 +230,8 @@ export const AccuracyReport = z
 
 export const CreateSurveyBody = z
   .object({
-    address: z.string().min(1),
-    customerName: z.string().min(1),
+    address: z.string().min(1).openapi({ description: "Address, or the customer name if the address is not known yet" }),
+    customerName: z.string().default(""),
     templateId: z.string().optional().openapi({ description: "Defaults to the current core template" }),
   })
   .openapi("CreateSurveyBody");
@@ -233,7 +251,9 @@ export const ResolveFlagBody = z
   .object({
     resolution: z.enum(["added_evidence", "not_available", "confirmed"]),
     photoId: z.string().optional().openapi({ description: "When added_evidence via a new photo" }),
-    note: z.string().optional().openapi({ description: "When added_evidence via a typed note" }),
+    note: z.string().optional().openapi({
+      description: "added_evidence: typed or spoken note (transcript). not_available: the reason (required).",
+    }),
   })
   .openapi("ResolveFlagBody");
 

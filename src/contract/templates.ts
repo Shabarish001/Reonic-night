@@ -11,10 +11,10 @@ export const coreTemplate: SurveyTemplate = {
   name: "Core site survey",
   sections: [
     { key: "roof", label: "Roof", photoHint: "Whole roof face, from the street or garden" },
-    { key: "electrical", label: "Electrical", photoHint: "Open meter cabinet with the main fuse visible" },
+    { key: "electrical", label: "Electrical", photoLabel: "Meter cabinet", photoHint: "Open meter cabinet with the main fuse visible" },
     { key: "heating", label: "Heating", photoHint: "Boiler or heat source with its type plate" },
-    { key: "spaces", label: "Spaces", photoHint: "Where a battery or heat pump could go" },
-    { key: "household", label: "Household", photoHint: "Anything else: bills, EV, garage" },
+    { key: "spaces", label: "Spaces", photoLabel: "Space", photoHint: "Where a battery or heat pump could go" },
+    { key: "household", label: "Household", photoLabel: "Other", photoHint: "Anything else: bills, EV, garage" },
   ],
   fields: [
     { key: "roof_type", section: "roof", label: "Roof type", type: "enum", options: ["Gable", "Hip", "Flat", "Shed", "Mansard"], required: true },

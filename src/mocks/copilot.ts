@@ -25,6 +25,15 @@ const MISSING_MESSAGES: Record<string, string> = {
   wallbox: "Parking spot not photographed",
 };
 
+const MISSING_REASONS: Record<string, string> = {
+  roof: "The planner needs roof type, orientation and area to lay out the solar panels.",
+  electrical: "The main fuse rating decides inverter and battery size, and whether the cabinet needs an upgrade.",
+  heating: "Heating type and age decide whether and how big a heat pump should be.",
+  spaces: "The planner needs to know where a battery and the heat pump's outdoor unit can go.",
+  household: "Occupants and yearly consumption size the whole system.",
+  wallbox: "Parking spot and cable run decide where the wallbox goes.",
+};
+
 export function runCopilot(survey: Survey): Pick<Survey, "fields" | "flags"> {
   const profile = profileFor(survey.id);
   const photoBySection = new Map<string, string>();
@@ -62,9 +71,11 @@ export function runCopilot(survey: Survey): Pick<Survey, "fields" | "flags"> {
         section: def.section,
         fieldKey: def.key,
         message: r.conflict,
+        reason: "Photo and memo disagree. Pick the right value so the planner does not have to call back.",
         action: "confirm",
         resolved: false,
         resolution: null,
+        resolutionNote: null,
       });
     } else if (value !== null && confidenceOf(score) === "low" && !(r?.photo && !photoBySection.has(r.photo.section))) {
       // (skipped when the low score is only because the section photo is missing: the "missing" flag covers it)
@@ -74,9 +85,11 @@ export function runCopilot(survey: Survey): Pick<Survey, "fields" | "flags"> {
         section: def.section,
         fieldKey: def.key,
         message: `Confirm ${def.label.toLowerCase()}: copilot is unsure`,
+        reason: "The evidence is weak. A quick check now saves a callback later.",
         action: "confirm",
         resolved: false,
         resolution: null,
+        resolutionNote: null,
       });
     }
   }
@@ -90,9 +103,11 @@ export function runCopilot(survey: Survey): Pick<Survey, "fields" | "flags"> {
         section: s.key,
         fieldKey: null,
         message: MISSING_MESSAGES[s.key] ?? `${s.label} not photographed`,
+        reason: MISSING_REASONS[s.key] ?? `The planner needs ${s.label.toLowerCase()} details.`,
         action: "add_photo",
         resolved: false,
         resolution: null,
+        resolutionNote: null,
       });
     }
   }
@@ -103,9 +118,11 @@ export function runCopilot(survey: Survey): Pick<Survey, "fields" | "flags"> {
       section: "household",
       fieldKey: null,
       message: "No voice memo or notes: household facts are empty",
+      reason: MISSING_REASONS.household,
       action: "add_note",
       resolved: false,
       resolution: null,
+      resolutionNote: null,
     });
   }
 

@@ -1,26 +1,9 @@
-import type { SurveySummary } from "@/contract/schemas";
-
+/** The 7 pages of the approved flow. */
 export const paths = {
-  home: "/",
-  newHome: "/new",
-  capture: (id: string) => `/surveys/${id}/capture`,
-  processing: (id: string) => `/surveys/${id}/processing`,
-  review: (id: string) => `/surveys/${id}/review`,
-  done: (id: string) => `/surveys/${id}/done`,
-  plannerList: "/planner",
-  planner: (id: string) => `/planner/${id}`,
-  accuracy: (id: string) => `/accuracy/${id}`,
+  newVisit: "/", // 1
+  capture: (id: string) => `/surveys/${id}/capture`, // 2
+  memo: (id: string) => `/surveys/${id}/memo`, // 3
+  processing: (id: string) => `/surveys/${id}/processing`, // 4
+  review: (id: string) => `/surveys/${id}/review`, // 5 (+ 6 as a sheet)
+  done: (id: string) => `/surveys/${id}/done`, // 7
 };
-
-export function nextStepFor(s: Pick<SurveySummary, "id" | "status">) {
-  switch (s.status) {
-    case "capturing":
-      return paths.capture(s.id);
-    case "processing":
-      return paths.processing(s.id);
-    case "review":
-      return paths.review(s.id);
-    default:
-      return paths.planner(s.id);
-  }
-}

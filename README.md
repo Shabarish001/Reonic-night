@@ -10,20 +10,19 @@ npm run dev          # http://localhost:3000
 # add ?reset=1 to any URL to reset the demo data
 ```
 
-## Screens and user flows
+## Pages (the approved flow)
 
-| # | Flow | Route | Who |
-|---|------|-------|-----|
-| 1 | Start a site visit | `/` → `/new` | Installer (mobile) |
-| 2 | Capture photos + voice memo / notes | `/surveys/:id/capture` | Installer |
-| 3 | AI processing (polls status) | `/surveys/:id/processing` | System |
-| 4 | Review draft: value, confidence, evidence per field; flags on top | `/surveys/:id/review` | Installer |
-| 5 | Resolve flags (add photo / note → re-run section, or mark N/A), edit or confirm fields | sheets on the review screen | Installer |
-| 6 | Submit to planning | `/surveys/:id/done` | Installer |
-| 7 | Plan from the survey: source photos and transcript next to the structured record | `/planner`, `/planner/:id` | Planner (desktop) |
-| 8 | Accuracy vs. the installer's real survey | `/accuracy/:id` | Demo / judging |
+| # | Page | Route | What it does |
+|---|------|-------|--------------|
+| 1 | New site visit | `/` | Address or customer name → Start |
+| 2 | Capture photos | `/surveys/:id/capture` | Add photo (camera or library); tag top-left (Roof, Meter cabinet, Heating, Space, Other), × to remove; “still missing” hint; Back / Next |
+| 3 | Voice memo | `/surveys/:id/memo` | Record up to 30 s with live transcript (Web Speech API where available), play, re-record, or type notes → Generate survey |
+| 4 | Processing | `/surveys/:id/processing` | Progress per section, shows the photo or memo snippet being read right now |
+| 5 | Review survey | `/surveys/:id/review` | Flags on top (tap jumps to the field), fields by section with value + High/Medium/Low, tap for evidence, edit or confirm; Submit warns if flags are open |
+| 6 | Resolve flag | sheet on page 5 | What is missing and why; add a photo or say it (re-runs only that section), or mark Not available with a reason |
+| 7 | Submitted | `/surveys/:id/done` | Confirmation, summary (fields completed, checked, not available) → New site visit |
 
-Sample homes in the mock: **Lindenstraße 12** (needs review, meter photo missing → “Main fuse not photographed”), **Kastanienallee 88** (has an extra *Wallbox* section, see “Wildcard” below), **Am Hang 4** (submitted; use it for the planner and accuracy pages).
+Sample homes for testing pages 5–7 directly: `/surveys/home-weber/review` (meter photo missing → “Main fuse not photographed”), `/surveys/home-lindqvist/review` (extra *Wallbox* section, see “Wildcard” below).
 
 ## Tech stack
 
@@ -54,11 +53,11 @@ Sample homes in the mock: **Lindenstraße 12** (needs review, meter photo missin
 | DELETE | `/api/surveys/:id/photos/:photoId` | remove a photo → `{ok: true}` |
 | POST | `/api/surveys/:id/memo` | multipart `audio?`, `durationSec?`, `notes?` → `Memo` |
 | POST | `/api/surveys/:id/generate` | Start AI job → `202 ProcessingStatus`; survey goes to `processing` |
-| GET | `/api/surveys/:id/status` | Polled every 700 ms until `stage: done`; then survey must be `review` with `fields` + `flags` |
+| GET | `/api/surveys/:id/status` | Polled every 700 ms until `stage: done`; then survey must be `review` with `fields` + `flags`. Includes `sections[]` (pending/running/done) and `current` (photo or memo being read) |
 | PATCH | `/api/surveys/:id/fields/:key` | `{value, status: confirmed\|edited\|not_available}`; also resolves open flags on that field |
 | POST | `/api/surveys/:id/flags/:flagId/resolve` | `{resolution, photoId?, note?}`; `added_evidence` re-runs that section → updated `Survey` |
 | POST | `/api/surveys/:id/submit` | → `Survey` (`submitted`) |
-| GET | `/api/surveys/:id/accuracy` | `AccuracyReport`; `404` when there is no installer survey for the home |
+| GET | `/api/surveys/:id/accuracy` | `AccuracyReport` for judging (no UI page); `404` when there is no installer survey for the home |
 
 Rules the UI relies on:
 
@@ -66,7 +65,8 @@ Rules the UI relies on:
 - `confidence` is `high | medium | low`; `score` is the raw 0–1 number (shown in the field sheet).
 - A section with no photo should produce a `missing` flag with `action: add_photo` (e.g. “Main fuse not photographed”). Photo vs. memo disagreements are `conflict` flags tied to a `fieldKey`.
 - Flags tied to a `fieldKey` open the field sheet; flags without one open the add-photo / add-note sheet.
-- Submit is enabled only when no flag is open.
+- Every flag carries a `reason` (why the planner needs it). `not_available` needs a `note` with the reason; it comes back as `resolutionNote`.
+- Submit always works; with open flags the UI asks first.
 
 ### 2. Switching from mocks to the real API
 

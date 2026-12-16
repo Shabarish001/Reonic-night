@@ -1,7 +1,8 @@
 "use client";
 
-import { Ban, Camera, Loader2, NotebookPen } from "lucide-react";
+import { Ban, Camera, Loader2, Mic } from "lucide-react";
 import { useRef, useState } from "react";
+import { VoiceRecorder } from "@/components/capture/recorder";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
@@ -9,89 +10,122 @@ import { api } from "@/contract/api";
 import type { Survey } from "@/contract/schemas";
 import { useResolveFlag } from "@/lib/queries";
 
-/** Resolve a "missing" flag: add a photo or note (re-runs that section) or mark not available. */
+type Mode = "choose" | "speak" | "not_available";
+
+/**
+ * Page 6 · Resolve flag.
+ * What is missing and why → add a photo or say it (re-runs only that section),
+ * or mark "Not available" with a reason.
+ */
 export function FlagSheet({ survey, flagId, onClose }: { survey: Survey; flagId: string | null; onClose: () => void }) {
-  const flag = survey.flags.find((f) => f.id === flagId);
-  const section = survey.template.sections.find((s) => s.key === flag?.section);
+  const flag = survey.flags.find((f) => f.id === flagId && !f.resolved);
+  return (
+    <Sheet open={!!flag} onClose={onClose} title={flag?.message ?? ""}>
+      {flag && <Body key={flag.id} survey={survey} flagId={flag.id} onClose={onClose} />}
+    </Sheet>
+  );
+}
+
+function Body({ survey, flagId, onClose }: { survey: Survey; flagId: string; onClose: () => void }) {
+  const flag = survey.flags.find((f) => f.id === flagId)!;
+  const section = survey.template.sections.find((s) => s.key === flag.section);
+  const label = section?.label ?? flag.section;
   const resolve = useResolveFlag(survey.id);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [mode, setMode] = useState<Mode>(flag.action === "add_note" ? "speak" : "choose");
   const [note, setNote] = useState("");
+  const [clip, setClip] = useState<{ url: string; secs: number; text: string } | null>(null);
+  const [reason, setReason] = useState("");
   const [uploading, setUploading] = useState(false);
   const busy = uploading || resolve.isPending;
 
   async function onPhoto(file: File) {
-    if (!flag) return;
     setUploading(true);
     try {
       const photo = await api.uploadPhoto(survey.id, file, null);
-      await resolve.mutateAsync({ flagId: flag.id, body: { resolution: "added_evidence", photoId: photo.id } });
+      await resolve.mutateAsync({ flagId, body: { resolution: "added_evidence", photoId: photo.id } });
       onClose();
     } finally {
       setUploading(false);
     }
   }
 
+  const spoken = [clip?.text, note.trim()].filter(Boolean).join(" ");
+
   return (
-    <Sheet open={!!flag} onClose={onClose} title={flag?.message ?? ""}>
-      {flag && (
-        <div className="space-y-4">
-          <p className="text-sm text-ink-700">
-            {flag.action === "add_note"
-              ? "Add a short note so the copilot can fill in the household facts."
-              : `Add a photo for ${section?.label ?? flag.section}. The copilot will re-read this section and update the fields.`}
-          </p>
-          {section?.photoHint && flag.action === "add_photo" && (
-            <p className="rounded-xl bg-ink-50 p-3 text-xs text-ink-500">Tip: {section.photoHint}</p>
-          )}
+    <div className="space-y-4">
+      <div className="rounded-xl bg-ink-50 p-3.5">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Why it’s needed</p>
+        <p className="mt-1 text-sm text-ink-900">{flag.reason}</p>
+        {section?.photoHint && flag.action === "add_photo" && <p className="mt-2 text-xs text-ink-500">Tip: {section.photoHint}</p>}
+      </div>
 
-          {busy ? (
-            <div className="flex items-center justify-center gap-2 rounded-2xl bg-brand-50 py-8 text-sm font-medium text-brand-700">
-              <Loader2 className="size-4 animate-spin" /> Re-running {section?.label ?? "section"}…
-            </div>
-          ) : flag.action === "add_note" ? (
-            <div className="space-y-2">
-              <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Occupants, yearly kWh, EV…" />
-              <Button
-                className="w-full"
-                disabled={!note.trim()}
-                onClick={() =>
-                  resolve.mutate({ flagId: flag.id, body: { resolution: "added_evidence", note: note.trim() } }, { onSuccess: onClose })
-                }
-              >
-                <NotebookPen /> Add note and re-run
-              </Button>
-            </div>
-          ) : (
-            <>
-              <Button size="lg" className="w-full" onClick={() => fileRef.current?.click()}>
-                <Camera /> Add photo
-              </Button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                hidden
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) onPhoto(f);
-                  e.target.value = "";
-                }}
-              />
-            </>
-          )}
-
-          {!busy && (
-            <Button
-              variant="outline"
-              className="w-full"
-              onClick={() => resolve.mutate({ flagId: flag.id, body: { resolution: "not_available" } }, { onSuccess: onClose })}
-            >
-              <Ban /> Mark as not available
-            </Button>
-          )}
+      {busy ? (
+        <div className="flex items-center justify-center gap-2 rounded-2xl bg-brand-50 py-8 text-sm font-medium text-brand-700">
+          <Loader2 className="size-4 animate-spin" /> Re-running {label} only…
+        </div>
+      ) : mode === "choose" ? (
+        <div className="space-y-2">
+          <Button size="lg" className="w-full" onClick={() => fileRef.current?.click()}>
+            <Camera /> Add photo
+          </Button>
+          <Button size="lg" variant="outline" className="w-full" onClick={() => setMode("speak")}>
+            <Mic /> Say it instead
+          </Button>
+          <button onClick={() => setMode("not_available")} className="flex w-full items-center justify-center gap-1.5 py-2 text-sm font-medium text-ink-500 hover:text-ink-900">
+            <Ban className="size-4" /> Mark as not available
+          </button>
+        </div>
+      ) : mode === "speak" ? (
+        <div className="space-y-3">
+          <VoiceRecorder
+            audioUrl={clip?.url ?? null}
+            durationSec={clip?.secs ?? null}
+            transcript={clip?.text ?? ""}
+            onDone={(blob, secs, text) => setClip({ url: URL.createObjectURL(blob), secs, text: text || "(voice note)" })}
+            onClear={() => setClip(null)}
+          />
+          <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="…or type it" className="min-h-16" />
+          <Button
+            className="w-full"
+            disabled={!spoken}
+            onClick={() => resolve.mutate({ flagId, body: { resolution: "added_evidence", note: spoken } }, { onSuccess: onClose })}
+          >
+            Add and re-run {label}
+          </Button>
+          <button onClick={() => setMode(flag.action === "add_note" ? "not_available" : "choose")} className="w-full py-1 text-sm font-medium text-ink-500 hover:text-ink-900">
+            {flag.action === "add_note" ? "Mark as not available" : "Back"}
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-sm font-medium">Why isn’t it available?</p>
+          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Cabinet was locked, owner will send a photo" autoFocus />
+          <Button
+            className="w-full"
+            disabled={!reason.trim()}
+            onClick={() => resolve.mutate({ flagId, body: { resolution: "not_available", note: reason.trim() } }, { onSuccess: onClose })}
+          >
+            <Ban /> Mark as not available
+          </Button>
+          <button onClick={() => setMode(flag.action === "add_note" ? "speak" : "choose")} className="w-full py-1 text-sm font-medium text-ink-500 hover:text-ink-900">
+            Back
+          </button>
         </div>
       )}
-    </Sheet>
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) onPhoto(f);
+          e.target.value = "";
+        }}
+      />
+    </div>
   );
 }

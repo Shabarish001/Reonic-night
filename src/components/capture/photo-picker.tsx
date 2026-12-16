@@ -30,24 +30,7 @@ export function PhotoPicker({
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap gap-1.5">
-        {sections.map((s) => {
-          const done = photos.some((p) => p.section === s.key);
-          return (
-            <span
-              key={s.key}
-              title={s.photoHint}
-              className={cn(
-                "flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium",
-                done ? "border-ink-950 bg-ink-950 text-white" : "border-ink-200 bg-white text-ink-500",
-              )}
-            >
-              {done && <Check className="size-3" />}
-              {s.label}
-            </span>
-          );
-        })}
-      </div>
+      <MissingHint sections={sections} photos={photos} />
 
       {photos.length === 0 && uploading === 0 ? (
         <button
@@ -92,7 +75,7 @@ export function PhotoPicker({
                 <option value="">Untagged</option>
                 {sections.map((s) => (
                   <option key={s.key} value={s.key}>
-                    {s.label}
+                    {s.photoLabel ?? s.label}
                   </option>
                 ))}
               </select>
@@ -145,6 +128,44 @@ export function StepBar({ step, total }: { step: number; total: number }) {
       {Array.from({ length: total }).map((_, i) => (
         <span key={i} className={cn("h-1 flex-1 rounded-full", i <= step ? "bg-ink-950" : "bg-ink-200")} />
       ))}
+    </div>
+  );
+}
+
+/** "Still missing: …" hint. The last section (Other) is optional. */
+function MissingHint({ sections, photos }: { sections: SectionDefinition[]; photos: Photo[] }) {
+  const required = sections.filter((s) => s.key !== "household");
+  const missing = required.filter((s) => !photos.some((p) => p.section === s.key));
+  return (
+    <div className="mb-4 rounded-xl bg-white px-3.5 py-3 text-sm ring-1 ring-ink-200">
+      {missing.length === 0 ? (
+        <p className="flex items-center gap-1.5 font-medium text-high-600">
+          <Check className="size-4" /> All key photos added
+        </p>
+      ) : (
+        <p>
+          <span className="text-ink-500">Still missing: </span>
+          <span className="font-semibold">{missing.map((s) => s.photoLabel ?? s.label).join(", ")}</span>
+        </p>
+      )}
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {required.map((s) => {
+          const done = photos.some((p) => p.section === s.key);
+          return (
+            <span
+              key={s.key}
+              title={s.photoHint}
+              className={cn(
+                "flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                done ? "bg-ink-950 text-white" : "bg-ink-100 text-ink-500",
+              )}
+            >
+              {done && <Check className="size-3" />}
+              {s.photoLabel ?? s.label}
+            </span>
+          );
+        })}
+      </div>
     </div>
   );
 }

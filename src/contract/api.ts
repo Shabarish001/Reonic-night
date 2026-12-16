@@ -95,9 +95,16 @@ export const api = {
   deletePhoto: (id: string, photoId: string) =>
     request(routes.photo(id, photoId), z.object({ ok: z.literal(true) }), { method: "DELETE" }),
 
-  /** multipart/form-data: audio (optional webm/mp4 blob), notes (optional string) */
-  saveMemo: (id: string, input: { audio?: Blob | null; durationSec?: number | null; notes?: string }) => {
+  /**
+   * multipart/form-data: audio (optional webm/mp4 blob), durationSec, notes (typed),
+   * liveTranscript (browser speech-to-text, a hint: the back end may re-transcribe)
+   */
+  saveMemo: (
+    id: string,
+    input: { audio?: Blob | null; durationSec?: number | null; notes?: string; liveTranscript?: string },
+  ) => {
     const fd = new FormData();
+    if (input.liveTranscript) fd.append("liveTranscript", input.liveTranscript);
     if (input.audio) fd.append("audio", input.audio, "memo.webm");
     if (input.durationSec) fd.append("durationSec", String(input.durationSec));
     if (input.notes) fd.append("notes", input.notes);

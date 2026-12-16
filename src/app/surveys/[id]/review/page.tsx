@@ -2,6 +2,8 @@
 
 import { AlertTriangle, Camera, ChevronRight, CircleHelp, GitCompareArrows, NotebookPen, Send } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
+import { useState } from "react";
+import { Sheet } from "@/components/ui/sheet";
 import { ConfidenceBadge, StatusBadge } from "@/components/confidence";
 import { EvidenceIcons } from "@/components/evidence";
 import { FieldSheet } from "@/components/review/field-sheet";
@@ -21,9 +23,19 @@ export default function ReviewPage() {
   const { data: survey, isLoading, error } = useSurvey(id);
   const submit = useSubmit(id);
   const { openField, openFlag, showField, showFlag } = useReview();
+  const [confirmSubmit, setConfirmSubmit] = useState(false);
 
-  if (isLoading) return <MobileShell title="Review" back={paths.home}><LoadingBlock /></MobileShell>;
-  if (error || !survey) return <MobileShell title="Review" back={paths.home}><ErrorBlock error={error} /></MobileShell>;
+  if (isLoading) return <MobileShell title="Review"><LoadingBlock /></MobileShell>;
+  if (error || !survey) return <MobileShell title="Review"><ErrorBlock error={error} /></MobileShell>;
+
+  /** Tap a flag: jump to the field it is about, or open the resolve sheet. */
+  const goToFlag = (f: Flag) => {
+    if (!f.fieldKey) return showFlag(f.id);
+    const key = f.fieldKey;
+    document.getElementById(`field-${key}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => showField(key), 350);
+  };
+  const doSubmit = () => submit.mutate(undefined, { onSuccess: () => router.push(paths.done(id)) });
 
   const open = survey.flags.filter((f) => !f.resolved);
   const needsYou = survey.fields.filter((f) => f.confidence === "low" && f.status === "ai").length;
@@ -33,24 +45,16 @@ export default function ReviewPage() {
     <MobileShell
       title={survey.address}
       subtitle={`${survey.customerName} · Draft survey`}
-      back={paths.home}
       footer={
-        <div className="space-y-2">
-          {open.length > 0 && (
-            <p className="text-center text-xs text-ink-500">
-              Resolve {open.length} {open.length === 1 ? "flag" : "flags"} to submit
-            </p>
-          )}
-          <Button
-            size="lg"
-            variant="brand"
-            className="w-full"
-            disabled={open.length > 0 || submit.isPending}
-            onClick={() => submit.mutate(undefined, { onSuccess: () => router.push(paths.done(id)) })}
-          >
-            <Send /> {submit.isPending ? "Submitting…" : "Submit to planning"}
-          </Button>
-        </div>
+        <Button
+          size="lg"
+          variant="brand"
+          className="w-full rounded-full"
+          disabled={submit.isPending}
+          onClick={() => (open.length > 0 ? setConfirmSubmit(true) : doSubmit())}
+        >
+          <Send /> {submit.isPending ? "Submitting…" : "Submit"}
+        </Button>
       }
     >
       {/* Photo strip */}
@@ -72,7 +76,7 @@ export default function ReviewPage() {
           <SectionTitle>Needs your attention</SectionTitle>
           <Card className="divide-y divide-ink-100 overflow-hidden border-low-600/30">
             {open.map((f) => (
-              <FlagRow key={f.id} flag={f} survey={survey} onClick={() => (f.fieldKey ? showField(f.fieldKey) : showFlag(f.id))} />
+              <FlagRow key={f.id} flag={f} survey={survey} onClick={() => goToFlag(f)} />
             ))}
           </Card>
         </>
@@ -91,6 +95,7 @@ export default function ReviewPage() {
                 return (
                   <button
                     key={d.key}
+                    id={`field-${d.key}`}
                     onClick={() => showField(d.key)}
                     className={cn(
                       "flex w-full items-center gap-3 px-3.5 py-3 text-left hover:bg-ink-50",
@@ -121,6 +126,35 @@ export default function ReviewPage() {
 
       <FieldSheet survey={survey} fieldKey={openField} onClose={() => showField(null)} />
       <FlagSheet survey={survey} flagId={openFlag} onClose={() => showFlag(null)} />
+      <Sheet
+        open={confirmSubmit}
+        onClose={() => setConfirmSubmit(false)}
+        title={`${open.length} ${open.length === 1 ? "flag is" : "flags are"} still open`}
+      >
+        <p className="text-sm text-ink-700">The planner may have to call you back about these:</p>
+        <ul className="mt-2 space-y-1 text-sm">
+          {open.map((f) => (
+            <li key={f.id} className="flex gap-2">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-low-600" /> {f.message}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-5 grid gap-2">
+          <Button size="lg" onClick={() => setConfirmSubmit(false)}>
+            Review flags
+          </Button>
+          <Button
+            size="lg"
+            variant="outline"
+            onClick={() => {
+              setConfirmSubmit(false);
+              doSubmit();
+            }}
+          >
+            Submit anyway
+          </Button>
+        </div>
+      </Sheet>
     </MobileShell>
   );
 }

@@ -71,6 +71,7 @@ r.registerPath({
             audio: z.string().openapi({ format: "binary", description: "audio/webm or audio/mp4 from MediaRecorder" }).optional(),
             durationSec: z.string().optional(),
             notes: z.string().optional(),
+            liveTranscript: z.string().optional().openapi({ description: "Browser speech-to-text while recording; a hint, re-transcribe server-side" }),
           }),
         },
       },

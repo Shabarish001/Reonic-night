@@ -11,8 +11,6 @@ export const qk = {
   accuracy: (id: string) => ["accuracy", id] as const,
 };
 
-export const useSurveys = () => useQuery({ queryKey: qk.surveys, queryFn: api.listSurveys });
-
 export const useSurvey = (id: string) => useQuery({ queryKey: qk.survey(id), queryFn: () => api.getSurvey(id), enabled: !!id });
 
 export const useProcessingStatus = (id: string, enabled: boolean) =>
@@ -42,7 +40,7 @@ export const useUploadPhoto = (id: string) =>
   useSurveyMutation(id, ({ file, section }: { file: File; section: string | null }) => api.uploadPhoto(id, file, section));
 
 export const useSaveMemo = (id: string) =>
-  useSurveyMutation(id, (input: { audio?: Blob | null; durationSec?: number | null; notes?: string }) => api.saveMemo(id, input));
+  useSurveyMutation(id, (input: Parameters<typeof api.saveMemo>[1]) => api.saveMemo(id, input));
 
 export const useUpdateField = (id: string) =>
   useSurveyMutation(id, ({ key, body }: { key: string; body: UpdateFieldBody }) => api.updateField(id, key, body));

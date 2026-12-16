@@ -51,6 +51,10 @@
           "photoHint": {
             "type": "string",
             "example": "Whole roof face from the street"
+          },
+          "photoLabel": {
+            "type": "string",
+            "description": "Tag shown on photos, e.g. 'Meter cabinet' for the electrical section"
           }
         },
         "required": [
@@ -473,6 +477,10 @@
             "type": "string",
             "example": "Main fuse not photographed"
           },
+          "reason": {
+            "type": "string",
+            "example": "The planner needs the fuse rating to size the inverter and battery"
+          },
           "action": {
             "type": "string",
             "enum": [
@@ -495,6 +503,13 @@
               "confirmed",
               null
             ]
+          },
+          "resolutionNote": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it is not available, if marked so"
           }
         },
         "required": [
@@ -503,9 +518,11 @@
           "section",
           "fieldKey",
           "message",
+          "reason",
           "action",
           "resolved",
-          "resolution"
+          "resolution",
+          "resolutionNote"
         ]
       },
       "FlagKind": {
@@ -533,11 +550,12 @@
         "properties": {
           "address": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "Address, or the customer name if the address is not known yet"
           },
           "customerName": {
             "type": "string",
-            "minLength": 1
+            "default": ""
           },
           "templateId": {
             "type": "string",
@@ -545,8 +563,7 @@
           }
         },
         "required": [
-          "address",
-          "customerName"
+          "address"
         ]
       },
       "UpdatePhotoBody": {
@@ -580,12 +597,68 @@
               "string",
               "null"
             ]
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SectionProgress"
+            },
+            "description": "One entry per template section, in order"
+          },
+          "current": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "photo"
+                    ]
+                  },
+                  "photoId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "photoId"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "memo"
+                    ]
+                  },
+                  "quote": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind",
+                  "quote"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the copilot is reading right now"
           }
         },
         "required": [
           "stage",
           "progress",
-          "message"
+          "message",
+          "sections",
+          "current"
         ]
       },
       "ProcessingStage": {
@@ -598,6 +671,26 @@
           "cross_checking",
           "done",
           "failed"
+        ]
+      },
+      "SectionProgress": {
+        "type": "object",
+        "properties": {
+          "section": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "done"
+            ]
+          }
+        },
+        "required": [
+          "section",
+          "state"
         ]
       },
       "UpdateFieldBody": {
@@ -650,7 +743,7 @@
           },
           "note": {
             "type": "string",
-            "description": "When added_evidence via a typed note"
+            "description": "added_evidence: typed or spoken note (transcript). not_available: the reason (required)."
           }
         },
         "required": [
@@ -1112,6 +1205,10 @@
                   },
                   "notes": {
                     "type": "string"
+                  },
+                  "liveTranscript": {
+                    "type": "string",
+                    "description": "Browser speech-to-text while recording; a hint, re-transcribe server-side"
                   }
                 }
               }
